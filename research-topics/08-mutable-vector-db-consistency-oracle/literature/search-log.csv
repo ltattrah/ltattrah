@@ -1,2 +1,8 @@
 date,database,query,filters,hits,screened,included,notes
 YYYY-MM-DD,DBLP | ACM DL | IEEE Xplore | arXiv | Google Scholar,,"years, venues",,,,
+2026-12-23,SciSpace,"How are metamorphic or differential testing oracles used to find logic bugs in database management systems?","2019-2026, most cited",20,20,6,"TLP NoREC PQS DQE DT2 QPG; lineage for Topic 06 and §E"
+2026-12-23,SciSpace,"What benchmarks evaluate approximate nearest neighbor search under streaming inserts and deletes?","2021-2026",20,20,8,"CANDOR-Bench, CANDY, Big-ANN'23, Yamashita deletion eval, FreshDiskANN, Ubis, Shastakova"
+2026-12-23,SciSpace,"What surveys and benchmarks compare vector database management systems and their update, filtering and consistency behavior?","2022-2026",20,20,6,"Soni et al. 2026 (nearest), VecBench, Pan/Wang/Li survey, Wang&Li 2024, Manu, BigVectorBench, Yuan 2025"
+2026-12-23,SciSpace,"How does Elle infer transactional isolation anomalies from client-observed histories?","2018-2026",20,20,8,"Elle, PolySI, IsoVista, Plume, Leopard, AWDIT, Emme, IsoRel"
+2026-12-23,SciSpace,"Which graph-based indexes support filtered ANN with label or attribute predicates?","2022-2026, most cited",20,20,3,"Filtered-DiskANN WWW23, ACORN SIGMOD24, Li et al. 2025 study"
+2026-12-23,OpenAlex,"(4 semantic queries on streaming ANN, VDB consistency, Elle, filtered ANN)","2015-2026",0,0,0,"daily budget exhausted; rerun"
