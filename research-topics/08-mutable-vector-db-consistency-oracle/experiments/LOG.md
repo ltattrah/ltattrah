@@ -93,3 +93,28 @@ Read in full: the 1,463-bug study and the 2030 testing roadmap (notes in `../lit
 2. **Sequential histories are the wrong place to look for more bugs.** Staleness and filter faults are about 2 % of the study's bugs, concurrency and state-synchronization faults about 10 %. Phase B and server-mode engines should come before more sequential runs.
 
 Still unread and still decisive for novelty: the TestVDB submission and VDBFuzz.
+
+## 2026-12-23 — Day 3, fourth pass: 50k campaigns were nearly blind; fixed and rerun
+
+**What went wrong, in order.**
+1. The 50k SIGKILL campaign hit its one-hour limit with no result: the reference engine rewrote its whole store for every record. It now appends to an fsynced log.
+2. The rerun finished in 4 min and **failed its controls**: planted ghost, filter and lag faults were not detected. With about 600 mutations in 50k records, uniform queries almost never have a mutated record in their top-k. This also undermines the 50k run of 2026-09-16, whose banner is updated.
+3. Half of all queries now aim at a recent mutation (`focus_share`). That exposed a **false alarm in the oracle**: the planted approximate engine, which drops items at random, was classed as lagging. Lag now needs 5 consistent queries on each side of the flush (`LAG_REPEATS`). No real engine had been reported as lagging, so no earlier finding changes.
+
+**Reruns on commit 355fa8f.** All five planted faults detected as exactly their own class in all three campaigns; the reference engine is clean.
+
+| Campaign | Queries per engine | Queries with a mutated record due | Stops with unsynced writes | Real configurations | Violations |
+|---|---|---|---|---|---|
+| 50k SIGKILL + crash during rebuild, 1 seed (`analysis/2026-12-23-crash-50k-focused.md`) | 414 | 116 (28 %) | 10/11 | 4 | 0 |
+| 2k restart, 2 seeds (`analysis/2026-12-23-restart-2k-focused.md`) | 780 | 534 (68 %) | 10/10 | 8 | 0 |
+| 2k SIGKILL + crash during rebuild, 2 seeds (`analysis/2026-12-23-crash-2k-focused.md`) | 780 | 534 (68 %) | 14/16 | 8 | 0 |
+
+These replace the uniform-query 2k tables from earlier today, which remain valid because their controls passed.
+
+**Misses are approximation.** `analysis/miss_by_age.py` splits exact neighbours by when they were written. No real engine missed a record written since the last sync point (0 of 75 due at 50k, 0 of 125 in each 2k campaign). LanceDB IVF_FLAT misses 45.9 % of never-mutated neighbours at 50k (recall 0.554, 4 probes over sqrt(n) partitions on unclustered data), against 15.6 % of mutated and synced ones.
+
+**Limits.** One seed at 50k, with only 120 mutated neighbours due across 414 queries, so rare faults could still be missed there. Planted faults are easy faults. SIGKILL is not power loss. Histories are still sequential.
+
+**Lesson.** Report exposure next to every zero. Three times now (syncs before stops, exact-scan IVF, uniform queries) a clean table came from a test that could not fail.
+
+**Next.** Concurrent histories (Phase B), and replaying historical bugs.
