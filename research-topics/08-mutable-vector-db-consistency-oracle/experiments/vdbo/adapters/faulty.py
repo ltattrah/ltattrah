@@ -83,12 +83,14 @@ class VisibilityLagEngine(ReferenceEngine):
             self.buffer[r.id] = r
             self.tombstones.discard(r.id)
             self._persist(r)
+        self._commit()
 
     def delete(self, ids: list[int]) -> None:
         for i in ids:
             self.buffer.pop(i, None)
             self.tombstones.add(i)
             self._unpersist(i)
+        self._commit()
 
     def flush(self) -> None:
         self.mem.update(self.buffer)
@@ -146,8 +148,12 @@ class DurabilityLossEngine(ReferenceEngine):
         pass
 
     def flush(self) -> None:
-        self.disk = dict(self.mem)
-        self._write_disk()
+        for i in set(self.disk) - set(self.mem):
+            super()._unpersist(i)  # self._unpersist is the fault: it does nothing
+        for i, r in self.mem.items():
+            if self.disk.get(i) is not r:
+                super()._persist(r)
+        self._commit()
 
 
 class ApproximateEngine(ReferenceEngine):

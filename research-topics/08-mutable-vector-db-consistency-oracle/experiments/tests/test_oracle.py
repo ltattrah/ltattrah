@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -10,7 +11,7 @@ from vdbo.adapters import REGISTRY  # noqa: E402
 from vdbo.adapters.crash import CrashableEngine  # noqa: E402
 from vdbo.controls import EXPECTED as CONTROLS, check_controls  # noqa: E402
 from vdbo.generator import GenParams, generate  # noqa: E402
-from vdbo.model import History  # noqa: E402
+from vdbo.model import History, Record  # noqa: E402
 from vdbo.oracle import FailureClass  # noqa: E402
 from vdbo.reducer import ddmin  # noqa: E402
 from vdbo.runner import run_history  # noqa: E402
@@ -95,3 +96,32 @@ def test_check_controls_rejects_a_missed_fault():
     assert check_controls([row]) == []
     assert check_controls([{**row, "engine": "faulty-durability"}])
     assert check_controls([{**row, "stops_with_unsynced_writes": 0}])
+
+
+def _rec(i, v=1):
+    return Record(id=i, version=v, vector=np.zeros(4, dtype=np.float32), metadata={"cat": "a", "num": 1})
+
+
+def test_durability_fault_loses_only_unflushed_writes(tmp_path):
+    eng = REGISTRY["faulty-durability"](path=str(tmp_path), dim=4)
+    eng.open()
+    eng.upsert([_rec(1), _rec(2)])
+    eng.flush()
+    eng.upsert([_rec(3)])
+    eng.delete([1])
+    eng.restart()
+    assert set(eng.mem) == {1, 2}
+
+
+def test_reference_log_survives_a_torn_tail(tmp_path):
+    eng = REGISTRY["reference"](path=str(tmp_path), dim=4)
+    eng.open()
+    eng.upsert([_rec(1), _rec(2)])
+    eng.delete([1])
+    eng.close()
+    with open(eng._store(), "ab") as fh:
+        fh.write(b"\x80\x05\x95\x10")  # start of a frame that was never completed
+    eng.open()
+    eng.upsert([_rec(3)])
+    eng.restart()
+    assert set(eng.mem) == {2, 3}

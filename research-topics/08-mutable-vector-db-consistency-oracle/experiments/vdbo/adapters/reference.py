@@ -1,7 +1,6 @@
 """Correct engine used to validate the oracle itself.
 
-It keeps an in-memory table and a pickle file on disk written atomically (write temp, fsync, rename) on
-every acknowledged write, so it satisfies every contract in the semantic model including durability
+It keeps an in-memory table and an append-only log that is fsynced before every write is acknowledged, so it satisfies every contract in the semantic model including durability
 under SIGKILL. Faulty variants override single methods to violate one contract each.
 """
 from __future__ import annotations
@@ -24,43 +23,61 @@ class ReferenceEngine(EngineAdapter):
     advertised = {c: "strict" for c in ("insert_visibility", "read_your_write", "version_replacement", "delete_safety", "filter_consistency", "durability", "restart_recovery")}
 
     def _store(self) -> Path:
-        return Path(self.path) / "store.pkl"
+        return Path(self.path) / "store.log"
 
     def open(self) -> None:
+        self.disk: dict[int, Record] = {}
+        self.pending: list[tuple[int, Optional[Record]]] = []
         sp = self._store()
-        self.disk: dict[int, Record] = pickle.loads(sp.read_bytes()) if sp.exists() else {}
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        if sp.exists():
+            good = 0
+            with open(sp, "rb") as fh:
+                while True:
+                    try:
+                        batch = pickle.load(fh)
+                    except (EOFError, pickle.UnpicklingError):
+                        break  # a torn last frame belongs to a write that was never acknowledged
+                    good = fh.tell()
+                    for rid, rec in batch:
+                        if rec is None:
+                            self.disk.pop(rid, None)
+                        else:
+                            self.disk[rid] = rec
+            os.truncate(sp, good)
+        self.log = open(sp, "ab")
         self.mem: dict[int, Record] = dict(self.disk)
 
     def close(self) -> None:
-        pass
-
-    def _write_disk(self) -> None:
-        sp = self._store()
-        sp.parent.mkdir(parents=True, exist_ok=True)
-        tmp = sp.with_suffix(".tmp")
-        with open(tmp, "wb") as fh:
-            pickle.dump(self.disk, fh)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, sp)
+        self.log.close()
 
     def _persist(self, rec: Record) -> None:
         self.disk[rec.id] = rec
-        self._write_disk()
+        self.pending.append((rec.id, rec))
 
     def _unpersist(self, rid: int) -> None:
         self.disk.pop(rid, None)
-        self._write_disk()
+        self.pending.append((rid, None))
+
+    def _commit(self) -> None:
+        """Make everything pending durable. Called before a write is acknowledged."""
+        if self.pending:
+            pickle.dump(self.pending, self.log)
+            self.log.flush()
+            os.fsync(self.log.fileno())
+            self.pending = []
 
     def upsert(self, records: list[Record]) -> None:
         for r in records:
             self.mem[r.id] = r
             self._persist(r)
+        self._commit()
 
     def delete(self, ids: list[int]) -> None:
         for i in ids:
             self.mem.pop(i, None)
             self._unpersist(i)
+        self._commit()
 
     def _visible(self) -> dict[int, Record]:
         return self.mem
