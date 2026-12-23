@@ -39,3 +39,21 @@
 5. **Crash-during-rebuild timing.** Rebuilds at 2k vectors take milliseconds, so most kills land just after completion. At 50k+ the window is real (LanceDB `optimize` and IVF training take seconds).
 
 **Decision.** Still negative on contract violations. Two of the five Day-1 "next probes" are done (fourth engine, crash-during-rebuild, persistence settings); remaining: 100k+ scale with rebuilds inside the crash window, concurrent writers (Phase B), and server-mode engines. Gate 2 remains Day 60.
+
+## 2026-12-23 — Day 3: literature pass; environment rebuilt
+
+**Environment.** New container; venv rebuilt from `requirements.txt`; all 9 tests pass. Runs from earlier days survive only as the `analysis/*.md` snapshots and this log, which is what the raw/derived split was for.
+
+**Literature (SciSpace; OpenAlex budget exhausted, rerun pending).** `../literature/closest-work.md` now has 25 verified rows in five groups with exact claim differences, and a draft positioning sentence. The five rows the paper must position against first:
+
+1. **Soni et al. 2026** (ICAISET) — the nearest neighbour: open-source VDBs under filtered search, sustained churn, and warm restart, with a filter-aware recall oracle. They measure recall, latency, memory, and restart readiness; they do not tag versions or classify discrepancies, and restart is a performance event rather than a durability contract. Our contribution must be stated as the *classification*, not as "we also test under churn and restart".
+2. **CANDOR-Bench 2026** (SIGMOD) — continuous ANNS under open-world streams with concurrent query–update execution; algorithm-level, recall/throughput only. Their concurrent execution mode is the precedent for our Phase B.
+3. **Elle 2020** (PVLDB) — version-revealing writes make client histories checkable; exact reads and transactional isolation. Our tie group and approximation class are what make the same idea sound for approximate top-k.
+4. **Big-ANN'23 streaming track** — runbook-driven insert/delete with exact checkpoints; recall only.
+5. **Yamashita et al. 2025** — deletion evaluation for graph indexes; efficiency and accuracy of deletion methods, not whether deleted ids are ever returned.
+
+**Implication for the paper.** The gap is real but narrower than the audit's wording: "consistency and freshness failures" has been *measured* as recall under churn (Soni, CANDOR). What has not been done is tolerance-free classification of per-item failures with version tags, deletes, filters, and crash durability, plus history minimization. The contribution sentence in the strategy still holds; the related-work section must lead with Soni et al. and CANDOR-Bench rather than SPFresh.
+
+**Also noted.** Manu (PVLDB 2022) defines Milvus's delta consistency model and tunable levels; it is the source for the "advertised" column and the reason server-mode Milvus matters (Lite showed no observable difference between Strong and Eventually).
+
+**Next.** Read Soni et al. and CANDOR-Bench in full (extract their oracle and workload definitions); rerun the OpenAlex queries; then start Phase B concurrent histories, borrowing generation from DT2 and CANDOR's concurrent mode.
