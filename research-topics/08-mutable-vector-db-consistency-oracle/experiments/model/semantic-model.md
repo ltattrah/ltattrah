@@ -82,7 +82,7 @@ The runner issues the repeat and flush probes only when a discrepancy involves a
 | `faulty-*` | reference with one injected fault | varies | yes | yes | precision tests (`tests/test_oracle.py`) |
 | `qdrant-local` | `QdrantClient(path=…)` | none exposed | yes | yes | local mode is a Python implementation, not the Rust server |
 | `chroma` | `PersistentClient` (SQLite + HNSW) | none exposed | yes | yes | HNSW → approximate; index persisted every 1000 writes by default |
-| `chroma-smallsync` | as above, `sync_threshold=20`, `batch_size=10` | none exposed | yes | yes | forces frequent HNSW persistence so crashes land between persist points |
+| `chroma-smallsync` | as above, `sync_threshold=20` | none exposed | yes | yes | forces frequent HNSW persistence so crashes land between persist points |
 | `lancedb` | embedded, flat scan | none | yes | yes | every write commits a new table version; `rebuild` = `optimize()` |
 | `lancedb-ivfflat` | embedded, IVF_FLAT built at `rebuild` | none | yes | yes | rows written after the index are scanned unindexed |
 | `milvus-lite` | `MilvusClient(uri=file)`, FLAT, `Strong` | `flush` (seals segments) | yes | yes | embedded Milvus core; `rebuild` = `compact()` |
@@ -101,6 +101,8 @@ Crash mode wraps any adapter in a child process (`adapters/crash.py`) and kills 
 - Integer ids, one vector per record, one dense vector space, L2 metric by default.
 - `flush` is a no-op on all three real engines, so visibility lag is unobservable there; any fresh-write discrepancy on them is classified as approximation with the detail "no flush probe available".
 - Qdrant local mode is not the production server; a server-mode adapter (Docker) is needed before any claim about Qdrant.
+- **Lag is invisible without a sync point.** On engines whose adapter exposes no `flush` (Chroma, LanceDB, Qdrant local, sqlite-vec) a missing fresh write is reported as approximation with the note "no flush probe available", never as lag. Check those notes before claiming an engine has no lag.
+- **`rebuild` is not always a rebuild.** It is a no-op for Chroma and Qdrant local, and Milvus Lite 3.2.2 `compact` was observed to rewrite nothing. Only LanceDB (`optimize`, index build) and sqlite-vec (`VACUUM`) test a crash during a rebuild; the campaign table counts the kills that landed in flight.
 - **SIGKILL is process-level durability, not power loss.** Data the engine handed to the kernel survives a kill even without `fsync`. Losing the page cache needs a block-device or VM-level fault injector (dm-log-writes / CrashMonkey-style); until then C6 is verified only against application buffers.
 - Milvus Lite at `Eventually` shows the same behaviour as `Strong`; either Lite ignores the level in a single process or the window is shorter than one round trip. A server-mode Milvus adapter is needed to test the documented weakening.
 - Scale so far: ≤ 50k vectors, dim ≤ 32 (see `LOG.md`). The evidence package requires 100k–1M.

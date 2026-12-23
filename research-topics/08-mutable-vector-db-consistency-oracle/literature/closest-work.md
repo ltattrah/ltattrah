@@ -2,9 +2,24 @@
 
 Beyond Static Recall: A Black-Box Consistency and Freshness Oracle for Mutable Vector Databases
 
-**Status key.** `abstract` = venue, year and claim verified from the indexed record (SciSpace / OpenAlex, 2026-12-23); `full` = read in full with notes below; `seeded` = from the audit, not yet checked. The journal checklist needs at least five rows with an exact claim difference; rows marked ★ are the five the paper must position against first.
+**Status key.** `full` = read in full with notes below. `record` = the paper's own index record and abstract were fetched. `abstract` = based on a search excerpt; some venue names and details were filled in from memory and need checking. `snippet` = known only from a web-search summary. `seeded` = from the audit, not checked. Rows marked ★ are the ones to position against first.
 
-## A. Nearest neighbours: evaluation of vector databases under updates, filters, and restarts
+**No paper here has been read in full.** Every "claim difference" is therefore an inference from an abstract, in particular every statement that a paper does *not* do something. None may go into the manuscript until the row is `full`.
+
+## A0. Nearest neighbours: testing vector databases for bugs
+
+Added 2026-12-23 (second pass). The first pass missed this group entirely, and it is closer to this paper than group A.
+
+| Work | Venue / year | What it claims | What must be checked in the full text | Status |
+|---|---|---|---|---|
+| ★ Huang (artifact author; full author list unknown), *Do Vector DBMSs Behave as Documented? Detecting Logic Bugs through Documentation-Based Behavioral Testing* (tool: TestVDB) | PVLDB **submission**; only the replication artifact is public, doi 10.6084/m9.figshare.34876026, Nov 2026 | Multi-agent pipeline derives behavioural tests from documentation; 81 issues reported; compared at equal budget with VDBFuzz on Qdrant, Milvus, Weaviate | **Highest risk to our novelty.** Testing an engine against its documented contract is also our framing. Which of the 81 issues concern deletes, upserts, filters, consistency levels or restarts? Is there any per-item classification, version tagging, or separation of approximation from error? | record |
+| ★ Wang et al., *VDBFuzz: Understanding and Detecting Crash Bugs in Vector Database Management Systems* | ICSE 2026, doi 10.1145/3744916.3773139 | Boundary-value fuzzing; 19 new bugs, 13 of them crash vulnerabilities | Targets crashes, so apparently complementary to silent wrong answers. Do any of the other 6 bugs concern wrong results? Are update sequences generated? | abstract |
+| ★ Xie et al., *Understanding Bugs in Vector Database Management Systems* | Internetware 2026, doi 10.1145/3834680.3834694 (arXiv 2506.02617) | 1,463 bug-fix pull requests from 15 systems; five symptom categories, over half functional failures; 31 fault patterns | Supplies the motivation and a source of **known historical bugs to replay** against the oracle. How many concern staleness, deletes, filters, persistence? | record |
+| *Towards Reliable Vector Database Management Systems: A Software Testing Roadmap for 2030* | arXiv 2502.20812, 2025 | Incorrect behaviour is the most common bug class (43.0 %); boolean assertions do not fit approximate results, so adapted oracles are needed | States the oracle problem this paper addresses; cite as the call it answers | snippet |
+| *Ghost Vectors: Soft-Deleted Embeddings Remain Reconstructible in HNSW Vector Databases* | arXiv 2606.18497, 2026 | Deleted vectors remain readable in raw index files but are hidden by the query API | Storage-level privacy, not query-level ghosts. Consistent with our finding no ghosts through the API. **Our term "ghost result" may collide with theirs** | snippet |
+| *TriviumDB* | arXiv 2612.11517, 2026 | 360 SIGKILL faults on its own embedded store, no lost acknowledged writes | A system paper testing itself; precedent for the acknowledged-write oracle under SIGKILL | snippet |
+
+## A. Evaluation of vector databases under updates, filters, and restarts
 
 | Work | Venue / year | What it claims | Method and data | Limitation it states or implies | Exact claim difference from this paper | Status |
 |---|---|---|---|---|---|---|
@@ -53,9 +68,11 @@ Beyond Static Recall: A Black-Box Consistency and Freshness Oracle for Mutable V
 | Song, Dou et al., *Differential Query Execution* (DQE) | ICSE 2023 | Logic bugs in UPDATE/DELETE via predicate-sharing queries; relational, exact | abstract |
 | Jiang et al., *SQLxDiff* [21] | arXiv 2025 | Differential testing in emerging databases | seeded |
 
-## Positioning sentence (draft)
+## Positioning sentence (draft, not yet safe to use)
 
-Prior work measures how *fast* and how *accurately* vector databases answer under updates, filters, and restarts (Soni et al. 2026; CANDOR-Bench 2026; Big-ANN'23 streaming), or checks *transactional isolation* of exact reads from client histories (Elle and successors). Neither tells a user whether a returned neighbour is a legitimately approximate answer or a stale version, a deleted record, a filter violation, or a write lost across a restart. This paper supplies that classification, engine-independently, from version-tagged histories and snapshot-exact checkpoints, and reduces each violation to a developer-sized history.
+Written before group A0 was found. It must be rewritten once TestVDB and VDBFuzz have been read; it currently ignores the bug-finding literature.
+
+Prior work measures how *fast* and how *accurately* vector databases answer under updates, filters, and restarts (Soni et al. 2026; CANDOR-Bench 2026; Big-ANN'23 streaming), or checks *transactional isolation* of exact reads from client histories (Elle and successors). As far as their abstracts show, neither tells a user whether a returned neighbour is a legitimately approximate answer or a stale version, a deleted record, a filter violation, or a write lost across a restart. This paper supplies that classification, engine-independently, from version-tagged histories and snapshot-exact checkpoints, and reduces each violation to a developer-sized history.
 
 ## Claim–method–data–limitation notes
 

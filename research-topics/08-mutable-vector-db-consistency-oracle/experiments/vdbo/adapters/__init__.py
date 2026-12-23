@@ -47,9 +47,10 @@ def available_real_engines() -> dict[str, type]:
 
 
 def make(name: str, **kw) -> EngineAdapter:
-    reg = {**REGISTRY, **available_real_engines()}
+    # importing every engine package takes seconds, so do it only when a real engine is asked for
+    reg = REGISTRY if name in REGISTRY else available_real_engines()
     if name not in reg:
-        raise KeyError(f"unknown engine {name!r}; known: {sorted(reg)}")
+        raise KeyError(f"unknown engine {name!r}; known: {sorted({**REGISTRY, **reg})}")
     return reg[name](**kw)
 
 

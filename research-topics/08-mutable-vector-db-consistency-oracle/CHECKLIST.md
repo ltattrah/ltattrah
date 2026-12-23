@@ -31,5 +31,5 @@ Beyond Static Recall: A Black-Box Consistency and Freshness Oracle for Mutable V
 
 - [ ] Cover letter for The VLDB Journal written from `paper/cover-letter.md`
 - [ ] Fallback plan for ACM Transactions on Database Systems (TODS) noted
-- [x] Artifact `experiments/reproduce.py --small` passes (2026-09-15, venv per `experiments/README.md`)
+- [x] Artifact `experiments/reproduce.py --small` passes (first actually run 2026-12-23; the earlier tick dated 2026-09-15 was wrong, only the tests and `campaign.py` had been run). All positive and negative controls detected.
 - [ ] Limitations section separates measured findings from plausible explanations

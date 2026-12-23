@@ -57,3 +57,30 @@
 **Also noted.** Manu (PVLDB 2022) defines Milvus's delta consistency model and tunable levels; it is the source for the "advertised" column and the reason server-mode Milvus matters (Lite showed no observable difference between Strong and Eventually).
 
 **Next.** Read Soni et al. and CANDOR-Bench in full (extract their oracle and workload definitions); rerun the OpenAlex queries; then start Phase B concurrent histories, borrowing generation from DT2 and CANDOR's concurrent mode.
+
+## 2026-12-23 — Day 3, second pass: corrections, harness fixes, reruns
+
+**Corrections to earlier entries.**
+
+1. **Most crash and restart results before today did not test durability.** The generator emitted `flush` (every 50 ops) and `rebuild` (every 100) immediately *before* a restart or crash at the same op index. With stops every 200, 300 or 500 ops, every stop had zero unsynced writes. Affected: Day 1 restart runs, all Day 2 runs. Not affected: Day 1 SIGKILL run (every 120 ops; 4 of 5 crashes had unsynced writes), and Chroma and Qdrant local in general, whose `flush` and `rebuild` are no-ops.
+2. **How it stayed hidden.** The planted durability fault was left out of the Day 2 campaigns. When `reproduce.py` ran it today it scored zero findings. `reproduce.py` had never been run before, although the checklist said it passed.
+3. **Crash mode mislabelled lag.** `CrashableEngine` forced `has_flush=False`, so `faulty-lag` was reported as ghost and stale.
+4. **LanceDB IVF_FLAT recall of 1.0 was an exact scan.** With 4 partitions the default search covers all of them (recall 1.0 by default, 0.48 at one probe).
+5. **Milvus Lite `compact` rewrites nothing** (same files and bytes after deleting 1,500 of 2,000 rows). Its crash-during-rebuild runs were not crashes during compaction.
+6. **Chroma `batch_size=10` was never applied**; `sync_threshold=20` was.
+7. **The morning entry's "25 verified rows" is wrong.** There were 24 rows, 22 from abstracts or search excerpts and 2 unchecked. Nothing has been read in full.
+
+**Fixes.** Stops are now emitted before syncs. The child process reports the engine's real `has_flush`. IVF uses sqrt(n) partitions and 4 probes. The campaign table shows stops with unsynced writes and kills that landed during a rebuild. `vdbo/controls.py` makes a campaign exit nonzero if the reference engine is not clean, a planted fault is not reported as exactly its own class, or no stop had unsynced writes. 24 tests, up from 9. Engine versions pinned.
+
+**Reruns (2k vectors, dim 16, 2 seeds, 818 queries per engine).** All five planted faults detected as exactly their own class in both modes.
+
+| Campaign | Stops with unsynced writes | Planted durability fault | 8 real configurations |
+|---|---|---|---|
+| Restart (`analysis/2026-12-23-restart-2k-with-controls.md`) | 10/10 | 396 findings | 0 violations |
+| SIGKILL + crash during rebuild (`analysis/2026-12-23-crash-and-crash-rebuild-2k-with-controls.md`) | 14/16 | 642 findings | 0 violations |
+
+LanceDB IVF_FLAT recall is now 0.88 to 0.89. None of its 1,905 missed neighbours was a write made since the last sync point, so the misses are index approximation.
+
+**Literature.** The OpenAlex rerun found a group the first pass missed: work that tests vector databases for bugs (VDBFuzz, ICSE 2026; an unpublished PVLDB submission with a tool called TestVDB and 81 reported issues; a study of 1,463 bug fixes). TestVDB checks engines against their documentation, which is close to our contract framing. **The novelty claim is open until it is read.** See group A0 in `../literature/closest-work.md`.
+
+**Next.** Read group A0. Replay historical bugs from the 1,463-fix study against the oracle: this tests whether it finds *real* bugs, which five planted faults cannot show, and it feeds Gate 2. Then Phase B.

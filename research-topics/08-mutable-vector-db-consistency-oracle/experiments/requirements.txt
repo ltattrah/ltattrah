@@ -1,9 +1,10 @@
 -r ../../common/requirements.txt
 pytest
 pyarrow
-pymilvus[milvus_lite]
-sqlite-vec
-# engines runnable in-process on a laptop (pinned by the versions recorded in runs/*/run.json)
-qdrant-client
-chromadb
-lancedb
+pymilvus[milvus_lite]==3.0.7
+milvus-lite==3.2.2
+sqlite-vec==0.1.9
+# engines runnable in-process on a laptop, pinned to the versions behind the 2026-12-23 results
+qdrant-client==1.21.0
+chromadb==1.5.9
+lancedb==0.42.1

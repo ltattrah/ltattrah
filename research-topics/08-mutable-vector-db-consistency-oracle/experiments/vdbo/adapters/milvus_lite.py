@@ -94,16 +94,12 @@ class MilvusLiteEngine(EngineAdapter):
         return int(rows[0]["count(*)"])
 
     def flush(self) -> None:
-        try:
-            self.client.flush(COLLECTION)
-        except Exception:  # noqa: BLE001 - Lite may not expose flush; then it is not a sync point
-            pass
+        self.client.flush(COLLECTION)
 
     def rebuild(self) -> None:
-        try:
-            self.client.compact(COLLECTION)
-        except Exception:  # noqa: BLE001
-            pass
+        # Observed in milvus-lite 3.2.2: returns job 0 / "Completed" but rewrites nothing, even with 75 % of
+        # rows deleted. Do not count a crash during this call as a crash during compaction.
+        self.client.compact(COLLECTION)
 
     def version_info(self) -> str:
         import importlib.metadata as im

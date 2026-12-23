@@ -19,6 +19,7 @@ class LanceDBEngine(EngineAdapter):
     has_flush = False
     has_restart = True
     use_index = False
+    nprobes = 4  # fixed: the default widens until it has searched every partition of a small index, i.e. an exact scan
     advertised = {
         "insert_visibility": "immediate; unindexed rows are scanned with the index (when present)",
         "read_your_write": "expected",
@@ -71,6 +72,8 @@ class LanceDBEngine(EngineAdapter):
 
     def query(self, vector: np.ndarray, k: int, filt: Filter) -> list[Hit]:
         q = self.tbl.search(vector.astype(np.float32).tolist(), vector_column_name="vector").distance_type(self.metric).limit(k)
+        if self.use_index:
+            q = q.nprobes(self.nprobes)
         w = self._where(filt)
         if w:
             q = q.where(w, prefilter=True)
@@ -88,13 +91,14 @@ class LanceDBEngine(EngineAdapter):
         return int(self.tbl.count_rows())
 
     def rebuild(self) -> None:
-        if self.use_index and self.tbl.count_rows() >= 64:
-            self.tbl.create_index(metric=self.metric, index_type="IVF_FLAT", num_partitions=4, replace=True)
+        n = self.tbl.count_rows()
+        if self.use_index and n >= 64:
+            self.tbl.create_index(metric=self.metric, index_type="IVF_FLAT", num_partitions=max(8, int(n ** 0.5)), replace=True)
             self.has_index = True
         self.tbl.optimize()  # compaction: rewrites fragments and prunes old versions
 
     def version_info(self) -> str:
-        return f"lancedb {lancedb.__version__} ({'IVF_FLAT at rebuild' if self.use_index else 'flat scan'})"
+        return f"lancedb {lancedb.__version__} ({f'IVF_FLAT at rebuild, sqrt(n) partitions, nprobes={self.nprobes}' if self.use_index else 'flat scan'})"
 
     @classmethod
     def indexed(cls, **kw) -> "LanceDBEngine":

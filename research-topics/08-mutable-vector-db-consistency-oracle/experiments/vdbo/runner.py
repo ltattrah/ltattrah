@@ -27,6 +27,8 @@ class RunResult:
     probe_findings: list[Finding] = field(default_factory=list)
     seconds: float = 0.0
     error: Optional[str] = None
+    unsynced_at_stop: list[int] = field(default_factory=list)  # acknowledged writes since the last sync, per restart/crash
+    killed_in_flight: int = 0  # crash-during-rebuild kills that landed while the rebuild was running
 
     @property
     def findings(self) -> list[Finding]:
@@ -56,6 +58,10 @@ class RunResult:
             "mean_recall": round(self.mean_recall(), 4),
             "queries_with_violation": self.queries_with_violation(),
             **{k.value: c.get(k.value, 0) for k in FailureClass if k != FailureClass.OK},
+            "stops": len(self.unsynced_at_stop),
+            "stops_with_unsynced_writes": sum(1 for n in self.unsynced_at_stop if n),
+            "unsynced_at_stop": self.unsynced_at_stop,
+            "killed_in_flight": self.killed_in_flight,
             "seconds": round(self.seconds, 2),
             "error": self.error,
         }
@@ -84,6 +90,7 @@ def run_history(
         result.engine_version = adapter.version_info()
         ops = history.ops
         i = 0
+        unsynced = 0
         while i < len(ops):
             op = ops[i]
             if op.kind in (OpKind.INSERT, OpKind.UPSERT):
@@ -97,6 +104,7 @@ def run_history(
                 adapter.upsert(batch)
                 for jj in range(i, j):
                     snap.apply(ops[jj], jj)
+                unsynced += j - i
                 i = j
                 continue
             if op.kind == OpKind.DELETE:
@@ -117,8 +125,14 @@ def run_history(
             snap.apply(op, i)
 
             crashable = getattr(adapter, "has_crash", False)
+            if op.kind == OpKind.DELETE:
+                unsynced += 1
+            elif op.kind in (OpKind.FLUSH, OpKind.REBUILD):
+                unsynced = 0
             probe_now = (op.kind == OpKind.RESTART and adapter.has_restart) or (op.kind in (OpKind.CRASH, OpKind.CRASH_REBUILD) and crashable)
             if probe_now:
+                result.unsynced_at_stop.append(unsynced)
+                unsynced = 0
                 live_ids = list(snap.live)
                 del_ids = list(snap.deleted)
                 live_s = [int(x) for x in rng.choice(live_ids, size=min(probe_sample, len(live_ids)), replace=False)] if live_ids else []
@@ -142,6 +156,7 @@ def run_history(
                         after = adapter.query(op.query, op.k, op.filter)
                 v = classify_query(snap, i, op.query, op.k, op.filter, hits, after, adapter.metric, hits_repeat=repeat, lookup=adapter.get)
                 if after is not None:
+                    unsynced = 0
                     snap.apply(Op(OpKind.FLUSH), i)  # the probe flush is itself a sync point for later ops
                 result.verdicts.append(v)
                 if stop_on_first and (v.classes() - {FailureClass.APPROXIMATION, FailureClass.OK}):
@@ -150,6 +165,7 @@ def run_history(
     except Exception as exc:  # noqa: BLE001 - report, never hide, adapter failures
         result.error = f"{type(exc).__name__}: {exc}"
     finally:
+        result.killed_in_flight = getattr(adapter, "killed_in_flight", 0)
         try:
             adapter.close()
         except Exception:  # noqa: BLE001

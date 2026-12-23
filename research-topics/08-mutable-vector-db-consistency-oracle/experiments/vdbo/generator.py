@@ -81,16 +81,18 @@ def generate(seed: int, params: GenParams | None = None) -> History:
         ops.append(Op(OpKind.FLUSH))
 
     for i in range(1, p.n_ops + 1):
-        if p.rebuild_every and i % p.rebuild_every == 0:
-            ops.append(Op(OpKind.REBUILD))
-        if p.flush_every and i % p.flush_every == 0:
-            ops.append(Op(OpKind.FLUSH))
+        # Stops come first. A flush or rebuild emitted just before a restart/crash would sync every
+        # acknowledged write and leave the stop with nothing to lose, so durability could not be tested.
         if p.restart_every and i % p.restart_every == 0:
             ops.append(Op(OpKind.RESTART))
         if p.crash_every and i % p.crash_every == 0:
             ops.append(Op(OpKind.CRASH))
         if p.crash_rebuild_every and i % p.crash_rebuild_every == 0:
             ops.append(Op(OpKind.CRASH_REBUILD))
+        if p.rebuild_every and i % p.rebuild_every == 0:
+            ops.append(Op(OpKind.REBUILD))
+        if p.flush_every and i % p.flush_every == 0:
+            ops.append(Op(OpKind.FLUSH))
 
         if rng.random() < p.mutation_intensity and live:
             u = rng.random()

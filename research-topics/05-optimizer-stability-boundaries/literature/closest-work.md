@@ -2,7 +2,7 @@
 
 Topic 05: Learning Query Optimizer Stability Boundaries Under Continuous Skew and Correlation Drift
 
-Fill every row until at least five neighboring papers have an **exact** statement of how this paper's claim differs. Seeded from the audit; add the papers found in `search-log.csv`. Reference numbers link to `../../REFERENCES.md`.
+Fill every row until at least five neighboring papers have an **exact** statement of how this paper's claim differs. Seeded from the audit and from general background knowledge; rows without a reference number have not been checked against any source. Add the papers found in `search-log.csv`. Reference numbers link to `../../REFERENCES.md`.
 
 | Work | Venue / year | What it claims | Method and data | Limitation it states | Exact claim difference from this paper | Status |
 |---|---|---|---|---|---|---|

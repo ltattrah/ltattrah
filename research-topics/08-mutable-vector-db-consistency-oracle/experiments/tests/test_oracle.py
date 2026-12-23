@@ -7,6 +7,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from vdbo.adapters import REGISTRY  # noqa: E402
+from vdbo.adapters.crash import CrashableEngine  # noqa: E402
+from vdbo.controls import EXPECTED as CONTROLS, check_controls  # noqa: E402
 from vdbo.generator import GenParams, generate  # noqa: E402
 from vdbo.model import History  # noqa: E402
 from vdbo.oracle import FailureClass  # noqa: E402
@@ -14,13 +16,7 @@ from vdbo.reducer import ddmin  # noqa: E402
 from vdbo.runner import run_history  # noqa: E402
 
 SMALL = GenParams(n_initial=200, n_ops=300, dim=8, k=5, restart_every=100, rebuild_every=120, flush_every=60)
-EXPECTED = {
-    "faulty-ghost": FailureClass.GHOST_RESULT,
-    "faulty-stale": FailureClass.STALE_VERSION,
-    "faulty-lag": FailureClass.VISIBILITY_LAG,
-    "faulty-filter": FailureClass.FILTER_INCONSISTENCY,
-    "faulty-durability": FailureClass.DURABILITY_LOSS,
-}
+EXPECTED = {e: FailureClass(c) for e, c in CONTROLS.items()}
 
 
 def factory(name):
@@ -64,3 +60,38 @@ def test_reducer_finds_small_ghost_history():
     assert len(minimal.ops) < len(hist.ops) // 4
     res = run_history(factory("faulty-ghost"), minimal)
     assert FailureClass.GHOST_RESULT in res.violation_classes()
+
+
+@pytest.mark.parametrize("stop", ["restart_every", "crash_every"])
+@pytest.mark.parametrize("every", [50, 100, 120, 200])
+def test_every_stop_has_unsynced_writes(stop, every):
+    """Regression: a flush/rebuild sharing the stop's op index used to run first and sync everything."""
+    p = GenParams(**{**SMALL.__dict__, "restart_every": 0, "flush_every": 50, "rebuild_every": 100, "n_ops": 400, stop: every})
+    unsynced, at_stop = 0, []
+    for op in generate(1, p).ops:
+        k = op.kind.value
+        if k in ("insert", "upsert", "delete"):
+            unsynced += 1
+        elif k in ("flush", "rebuild"):
+            unsynced = 0
+        elif k in ("restart", "crash"):
+            at_stop.append(unsynced)
+            unsynced = 0
+    assert at_stop and all(at_stop), at_stop
+
+
+@pytest.mark.parametrize("engine", ["reference", *sorted(CONTROLS)])
+def test_controls_hold_under_sigkill(engine):
+    """Regression: crash mode used to disable the flush probe, so lag was reported as ghost and stale."""
+    p = GenParams(**{**SMALL.__dict__, "restart_every": 0, "crash_every": 100})
+    res = run_history(lambda path: CrashableEngine(engine, path=path, dim=p.dim), generate(3, p))
+    assert res.error is None, res.error
+    assert sum(1 for n in res.unsynced_at_stop if n) >= 2
+    assert check_controls([res.summary()]) == []
+
+
+def test_check_controls_rejects_a_missed_fault():
+    row = run_history(factory("reference"), generate(1, SMALL)).summary()
+    assert check_controls([row]) == []
+    assert check_controls([{**row, "engine": "faulty-durability"}])
+    assert check_controls([{**row, "stops_with_unsynced_writes": 0}])

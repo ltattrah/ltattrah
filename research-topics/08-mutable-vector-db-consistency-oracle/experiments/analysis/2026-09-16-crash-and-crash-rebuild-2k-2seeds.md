@@ -1,3 +1,5 @@
+> **Correction, 2026-12-23.** Superseded by `2026-12-23-crash-and-crash-rebuild-2k-with-controls.md`. A generator bug placed a flush and rebuild immediately before every crash, so **durability was not tested for Milvus Lite** (its flush is real) and only weakly for LanceDB and sqlite-vec (compacted just before). Chroma and Qdrant local are unaffected: their flush and rebuild are no-ops. The IVF_FLAT row was an exact scan.
+
 | engine | version | queries | mean recall | queries w/ violation | stale | ghost | lag | filter | durability |
 |---|---|---|---|---|---|---|---|---|---|
 | reference+crash | n/a [child process, SIGKILL crashes] | 744 | 1.0000 | 0 | 0 | 0 | 0 | 0 | 0 |

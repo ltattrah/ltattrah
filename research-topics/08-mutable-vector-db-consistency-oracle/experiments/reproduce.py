@@ -4,11 +4,15 @@
     python reproduce.py             # full pilot: three mutation intensities, three seeds, clean restarts and SIGKILL crashes
 
 Runs write to ``runs/<timestamp>-<confighash>/`` with provenance (see ``../../common/provenance.py``).
+Exits nonzero if any control fails: the reference engine must stay clean and each planted fault must be
+reported as exactly its own class.
+
 Requires the packages in ``requirements.txt`` (a virtualenv is recommended; see ``README.md``).
 """
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -36,12 +40,13 @@ def main() -> int:
     real = sorted(available_real_engines())
     engines = ["reference", "faulty-ghost", "faulty-stale", "faulty-lag", "faulty-filter", "faulty-durability", *real]
     print(f"== engines: {engines} ==", flush=True)
+    jobs = str(min(4, os.cpu_count() or 1))
     if args.small:
-        common = ["--engines", *engines, "--n-initial", "300", "--n-ops", "300", "--dim", "8", "--k", "5", "--seeds", "1"]
-        rc = campaign.main([*common, "--intensities", "0.6", "--reduce"])
+        common = ["--engines", *engines, "--n-initial", "300", "--n-ops", "300", "--dim", "8", "--k", "5", "--seeds", "1", "--jobs", jobs]
+        rc = campaign.main([*common, "--intensities", "0.6", "--restart-every", "100", "--reduce"])
         rc |= campaign.main([*common, "--intensities", "0.6", "--crash", "--crash-every", "100"])
         return rc
-    common = ["--engines", *engines, "--n-initial", "5000", "--n-ops", "3000", "--dim", "32", "--k", "10", "--seeds", "1", "2", "3", "--intensities", "0.3", "0.6", "0.9"]
+    common = ["--engines", *engines, "--n-initial", "5000", "--n-ops", "3000", "--dim", "32", "--k", "10", "--seeds", "1", "2", "3", "--intensities", "0.3", "0.6", "0.9", "--jobs", jobs]
     rc = campaign.main([*common, "--reduce"])
     rc |= campaign.main([*common, "--crash", "--crash-every", "250"])
     return rc

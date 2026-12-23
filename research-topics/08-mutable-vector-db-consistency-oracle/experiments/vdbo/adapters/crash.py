@@ -24,7 +24,7 @@ def _worker(conn, engine_name: str, path: str, dim: int, metric: str) -> None:  
 
     eng = make(engine_name, path=path, dim=dim, metric=metric)
     eng.open()
-    conn.send(("ok", eng.version_info()))
+    conn.send(("ok", (eng.version_info(), eng.has_flush)))
     while True:
         cmd, args = conn.recv()
         if cmd == "close":
@@ -40,7 +40,7 @@ def _worker(conn, engine_name: str, path: str, dim: int, metric: str) -> None:  
 
 
 class CrashableEngine(EngineAdapter):
-    has_flush = False
+    has_flush = False  # replaced in open() by the wrapped engine's own flag
     has_restart = True
     has_crash = True
 
@@ -48,7 +48,7 @@ class CrashableEngine(EngineAdapter):
         super().__init__(path, dim, metric)
         from . import REGISTRY, available_real_engines
 
-        base = {**REGISTRY, **available_real_engines()}[engine_name]
+        base = REGISTRY.get(engine_name) or available_real_engines()[engine_name]
         self.engine_name = engine_name
         self.name = f"{engine_name}+crash"
         self.advertised = getattr(base, "advertised", {})
@@ -56,6 +56,7 @@ class CrashableEngine(EngineAdapter):
         self._version = ""
         self.proc: Optional[mp.Process] = None
         self.crashes = 0
+        self.killed_in_flight = 0  # crash_during kills that landed before the command returned
         self.last_rebuild_s = 0.05
         self._rng = random.Random(1234)
 
@@ -69,7 +70,7 @@ class CrashableEngine(EngineAdapter):
         status, payload = self.conn.recv()
         if status != "ok":
             raise RuntimeError(payload)
-        self._version = payload
+        self._version, self.has_flush = payload
 
     def close(self) -> None:
         if self.proc is not None and self.proc.is_alive():
@@ -94,6 +95,8 @@ class CrashableEngine(EngineAdapter):
         delay = self._rng.uniform(0.0, max(self.last_rebuild_s, 0.005))
         self.conn.send((cmd, ()))
         time.sleep(delay)
+        if not self.conn.poll():
+            self.killed_in_flight += 1
         os.kill(self.proc.pid, signal.SIGKILL)
         self.proc.join(timeout=30)
         self.crashes += 1

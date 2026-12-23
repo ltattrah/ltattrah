@@ -29,7 +29,6 @@ class ChromaEngine(EngineAdapter):
     }
 
     sync_threshold: Optional[int] = None  # HNSW persistence interval (writes); None = Chroma default (1000)
-    batch_size: Optional[int] = None
 
     def open(self) -> None:
         self.client = chromadb.PersistentClient(path=self.path)
@@ -37,8 +36,6 @@ class ChromaEngine(EngineAdapter):
         hnsw = {"space": space}
         if self.sync_threshold is not None:
             hnsw["sync_threshold"] = self.sync_threshold
-        if self.batch_size is not None:
-            hnsw["batch_size"] = self.batch_size
         try:
             self.col = self.client.get_or_create_collection(COLLECTION, configuration={"hnsw": hnsw})
         except Exception:  # noqa: BLE001 - older API: hnsw settings via metadata keys
@@ -96,12 +93,12 @@ class ChromaEngine(EngineAdapter):
         return int(self.col.count())
 
     def version_info(self) -> str:
-        extra = f", sync_threshold={self.sync_threshold}, batch_size={self.batch_size}" if self.sync_threshold else ""
+        extra = f", sync_threshold={self.sync_threshold}" if self.sync_threshold else ""
         return f"chromadb {chromadb.__version__} (PersistentClient, HNSW{extra})"
 
     @classmethod
     def small_sync(cls, **kw) -> "ChromaEngine":
         eng = cls(**kw)
-        eng.sync_threshold, eng.batch_size = 20, 10
+        eng.sync_threshold = 20  # confirmed in the collection configuration; chromadb 1.5.9 does not report a batch_size
         eng.name = "chroma-smallsync"
         return eng
