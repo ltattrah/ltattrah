@@ -84,3 +84,12 @@ LanceDB IVF_FLAT recall is now 0.88 to 0.89. None of its 1,905 missed neighbours
 **Literature.** The OpenAlex rerun found a group the first pass missed: work that tests vector databases for bugs (VDBFuzz, ICSE 2026; an unpublished PVLDB submission with a tool called TestVDB and 81 reported issues; a study of 1,463 bug fixes). TestVDB checks engines against their documentation, which is close to our contract framing. **The novelty claim is open until it is read.** See group A0 in `../literature/closest-work.md`.
 
 **Next.** Read group A0. Replay historical bugs from the 1,463-fix study against the oracle: this tests whether it finds *real* bugs, which five planted faults cannot show, and it feeds Gate 2. Then Phase B.
+
+## 2026-12-23 — Day 3, third pass: first full reads
+
+Read in full: the 1,463-bug study and the 2030 testing roadmap (notes in `../literature/closest-work.md`). Two consequences.
+
+1. **The oracle problem is stated as open** by the roadmap: telling a legitimate bug from an expected approximation in a top-k difference. That is a stronger motivation than "consistency under churn", which benchmarks already measure as recall.
+2. **Sequential histories are the wrong place to look for more bugs.** Staleness and filter faults are about 2 % of the study's bugs, concurrency and state-synchronization faults about 10 %. Phase B and server-mode engines should come before more sequential runs.
+
+Still unread and still decisive for novelty: the TestVDB submission and VDBFuzz.

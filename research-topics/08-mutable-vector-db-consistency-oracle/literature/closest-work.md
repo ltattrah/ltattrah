@@ -2,9 +2,9 @@
 
 Beyond Static Recall: A Black-Box Consistency and Freshness Oracle for Mutable Vector Databases
 
-**Status key.** `full` = read in full with notes below. `record` = the paper's own index record and abstract were fetched. `abstract` = based on a search excerpt; some venue names and details were filled in from memory and need checking. `snippet` = known only from a web-search summary. `seeded` = from the audit, not checked. Rows marked ★ are the ones to position against first.
+**Status key.** `full` = read in full with notes below. `partial` = relevant passages read in the paper's own text. `record` = the paper's own index record and abstract were fetched. `abstract` = based on a search excerpt; some venue names and details were filled in from memory and need checking. `snippet` = known only from a web-search summary. `seeded` = from the audit, not checked. Rows marked ★ are the ones to position against first.
 
-**No paper here has been read in full.** Every "claim difference" is therefore an inference from an abstract, in particular every statement that a paper does *not* do something. None may go into the manuscript until the row is `full`.
+**Two papers have been read in full so far.** For every other row the "claim difference" is an inference, in particular every statement that a paper does *not* do something. None may go into the manuscript until the row is `full`.
 
 ## A0. Nearest neighbours: testing vector databases for bugs
 
@@ -14,10 +14,10 @@ Added 2026-12-23 (second pass). The first pass missed this group entirely, and i
 |---|---|---|---|---|
 | ★ Huang (artifact author; full author list unknown), *Do Vector DBMSs Behave as Documented? Detecting Logic Bugs through Documentation-Based Behavioral Testing* (tool: TestVDB) | PVLDB **submission**; only the replication artifact is public, doi 10.6084/m9.figshare.34876026, Nov 2026 | Multi-agent pipeline derives behavioural tests from documentation; 81 issues reported; compared at equal budget with VDBFuzz on Qdrant, Milvus, Weaviate | **Highest risk to our novelty.** Testing an engine against its documented contract is also our framing. Which of the 81 issues concern deletes, upserts, filters, consistency levels or restarts? Is there any per-item classification, version tagging, or separation of approximation from error? | record |
 | ★ Wang et al., *VDBFuzz: Understanding and Detecting Crash Bugs in Vector Database Management Systems* | ICSE 2026, doi 10.1145/3744916.3773139 | Boundary-value fuzzing; 19 new bugs, 13 of them crash vulnerabilities | Targets crashes, so apparently complementary to silent wrong answers. Do any of the other 6 bugs concern wrong results? Are update sequences generated? | abstract |
-| ★ Xie et al., *Understanding Bugs in Vector Database Management Systems* | Internetware 2026, doi 10.1145/3834680.3834694 (arXiv 2506.02617) | 1,463 bug-fix pull requests from 15 systems; five symptom categories, over half functional failures; 31 fault patterns | Supplies the motivation and a source of **known historical bugs to replay** against the oracle. How many concern staleness, deletes, filters, persistence? | record |
-| *Towards Reliable Vector Database Management Systems: A Software Testing Roadmap for 2030* | arXiv 2502.20812, 2025 | Incorrect behaviour is the most common bug class (43.0 %); boolean assertions do not fit approximate results, so adapted oracles are needed | States the oracle problem this paper addresses; cite as the call it answers | snippet |
-| *Ghost Vectors: Soft-Deleted Embeddings Remain Reconstructible in HNSW Vector Databases* | arXiv 2606.18497, 2026 | Deleted vectors remain readable in raw index files but are hidden by the query API | Storage-level privacy, not query-level ghosts. Consistent with our finding no ghosts through the API. **Our term "ghost result" may collide with theirs** | snippet |
-| *TriviumDB* | arXiv 2612.11517, 2026 | 360 SIGKILL faults on its own embedded store, no lost acknowledged writes | A system paper testing itself; precedent for the acknowledged-write oracle under SIGKILL | snippet |
+| ★ Xie et al., *Understanding Bugs in Vector Database Management Systems* | Internetware 2026, doi 10.1145/3834680.3834694; read as arXiv 2506.02617v1 | 1,463 confirmed bugs from 1,671 bug-fix PRs in 15 systems; 57.3 % functional failures; 31 root causes | A defect study, not a testing method: proposes no oracle. Insight 9 asks for tests covering "data updates and deletions to ensure index entries stay synchronized". See notes | full |
+| ★ Wang et al., *Towards Reliable Vector Database Management Systems: A Software Testing Roadmap for 2030* | arXiv 2502.20812, 2025 | Four systems; incorrect behaviour is the largest class (43.0 %); ANN error bounds make boolean assertions ineffective | A roadmap, not a method. It names distinguishing "legitimate bugs and expected approximations" as an open direction, and `insert → query → delete → index rebuild` as a neglected high-risk sequence. **This paper answers both.** See notes | full |
+| *Ghost Vectors: Soft-Deleted Embeddings Remain Reconstructible in HNSW Vector Databases* | arXiv 2606.18497, 2026 | Deleted vectors remain readable in raw index files but are hidden by the query API | Storage-level privacy, not query-level ghosts. Consistent with our finding no ghosts through the API. **Our term "ghost result" may collide with theirs** | partial |
+| *TriviumDB* | arXiv 2612.11517, 2026 | 360 SIGKILL trials on ext4 across three stacks: TriviumDB and single-file SQLite lost no acknowledged write and had no torn state; a split two-file SQLite setup was torn in 44/100 random and 20/20 boundary kills | Tests its own store and SQLite, not vector databases in general. Places kills at the commit boundary, which our random kills do not. States it does not cover power loss, as we do | partial |
 
 ## A. Evaluation of vector databases under updates, filters, and restarts
 
@@ -25,7 +25,7 @@ Added 2026-12-23 (second pass). The first pass missed this group entirely, and i
 |---|---|---|---|---|---|---|
 | ★ Soni et al., *Vector Databases Under Realistic Workloads: Filtered Search, Churn, and Warm-Restart Behavior* | ICAISET 2026, doi 10.1109/icaiset66439.2026.11541794 | Filtered search amplifies tail latency at low selectivity; churn causes oscillatory memory/latency; warm-restart readiness is dominated by index reload | Systems evaluation of open-source VDBs on one laptop; filter-aware ground-truth oracle (bitmap restriction + FAISS flat) for recall@k under predicates | Measures recall, latency, memory, and readiness time; does not tag versions, does not classify discrepancies, treats restart as a performance event | **They ask how fast and how accurate under churn and restart; we ask whether acknowledged writes, deletes, and versions are honoured.** Their oracle yields a recall number; ours yields a per-item class (stale, ghost, lag, filter, durability) that is independent of approximation tolerance, plus a minimized failing history | abstract |
 | ★ Wang et al., *CANDOR-Bench: Benchmarking In-Memory Continuous ANNS under Dynamic Open-World Streams* | PACMMOD / SIGMOD 2026, doi 10.1145/3786630 | No single ANNS algorithm sustains recall, throughput, and update efficiency under high-churn open-world streams; smaller batches improve freshness but cost accuracy | 12 datasets, 19 algorithms, built on Big-ANN-Benchmarks; drift and noise injection; concurrent query–update execution | Algorithm-level (in-memory libraries), recall/throughput metrics only; freshness is measured as recall against a moving ground truth | They benchmark *index algorithms* for recall and throughput under streams; we test *database systems* for contract violations, with filters, metadata upserts, restarts, and crashes that libraries do not model | abstract |
-| Zeng et al., *CANDY: A Benchmark for Continuous ANNS with Dynamic Data Ingestion* | arXiv 2024 | Simpler baselines often beat complex dynamic indexes on recall and latency under continuous ingestion | AKNN algorithms under dynamic ingestion | Recall and latency only; no deletes-as-contract, no persistence | Same difference as CANDOR-Bench; CANDY is its predecessor | abstract |
+| Zeng et al., *CANDY: A Benchmark for Continuous ANNS with Dynamic Data Ingestion* | arXiv 2024 | Simpler baselines often beat complex dynamic indexes on recall and latency under continuous ingestion | AKNN algorithms under dynamic ingestion | Recall and latency; the paper states it "does not support dynamic deletion" | Same difference as CANDOR-Bench; CANDY is its predecessor | partial |
 | Simhadri et al., *Results of the Big ANN: NeurIPS'23 competition* | 2024 (arXiv), competition report | Streaming, filtered, OOD, and sparse tracks; streaming track scores recall under a fixed insert/delete runbook | Standardized datasets and runbooks | Recall against exact ground truth at checkpoints; a returned deleted id is only a recall loss, not a distinct failure | Our checkpoints also use exact ground truth, but version tags and the deleted set let us *name* why an item is wrong; the streaming runbook is a direct precedent for our history generator | abstract |
 | Yamashita, Amagata, Matsui, *How Should We Evaluate Data Deletion in Graph-Based ANN Indexes?* | arXiv 2512.06200, Dec 2025 | Deletion methods in graph indexes fall into three formal classes; proposes metrics and Deletion Control for HNSW | Experimental framework on HNSW | Evaluates deletion *efficiency and accuracy*; assumes deletions are correctly applied | They ask how well an index recovers quality after deletion; we ask whether a system ever returns a deleted id (ghost), including after compaction or crash | abstract |
 | Zhang, Fan, Li et al., *VecBench: A Controllable Benchmark for Filtered Vector Search* | PACMMOD 2026 | Existing filtered-search benchmarks use unrealistic data and random filters; proposes controllable generation and a unified metric | High-dimensional data, representative queries | Static data; performance under filters | Filter *performance* vs our filter *consistency* under metadata upserts (contract C5) | abstract |
@@ -76,4 +76,28 @@ Prior work measures how *fast* and how *accurately* vector databases answer unde
 
 ## Claim–method–data–limitation notes
 
-Full-read notes go here, one subsection per paper (target 25–40 by the end of the review). None read in full yet.
+One subsection per paper (target 25–40 by the end of the review).
+
+### Xie et al., Understanding Bugs in VDBMSs (arXiv v1, read 2026-12-23)
+
+- **Data.** 1,671 merged bug-fix PRs, 1,463 confirmed bugs, 15 systems including Milvus, Qdrant, Chroma, LanceDB, Weaviate. For Milvus and Vespa only the most recent 412 PRs. Artifact: figshare.com/s/00034c934612a54b8620 (not fetched).
+- **Relevant root causes.** Counts are derived here from the paper's percentages, so they are approximate:
+
+| Root cause | Share of its component | ≈ bugs | Share of all bugs |
+|---|---|---|---|
+| Index update not synchronized (stale entries) | 13.8 % of 58 index | 8 | 0.5 % |
+| Filter abnormality | 3.2 % of 711 query | 23 | 1.6 % |
+| Query state synchronization | 9.4 % of 711 query | 67 | 4.6 % |
+| Query high-concurrency contention | 4.2 % of 711 query | 30 | 2.0 % |
+| Storage high-concurrency contention | 29.1 % of 182 storage | 53 | 3.6 % |
+
+- **Named examples.** Milvus PR 36149 (data not restored after a crash); pgvecto.rs PR 242 (unrecoverable after power loss).
+- **What it means here.** Staleness and filter faults, which sequential histories target, are about 2 % of bugs. Concurrency and state-synchronization faults are about 10 %, though not all of those give wrong results. This is consistent with our sequential runs finding nothing, and argues for concurrent histories and server engines before more sequential runs.
+- **Limits.** Categories are root causes, not our failure classes, so the mapping is ours. PRs were selected by keyword.
+
+### Wang et al., Testing Roadmap for 2030 (arXiv v1, read 2026-12-23)
+
+- **Data.** Milvus, Qdrant, Chroma, Weaviate. Incorrect behaviour 138 bugs (43.0 %), crash or hang 74 (23.1 %).
+- **Oracle section (§4).** Lists three open routes. Metamorphic: hard to state "expected state consistency" for compound operations. Differential: a top-k difference is ambiguous between error margin and bug. Property-based: index rebuilding makes properties time-varying.
+- **Our answer, if it holds up.** Version tags and an exact snapshot settle stale, deleted and filter-violating items without any tolerance, so only genuinely approximate misses stay ambiguous.
+- **Limits.** It evaluates nothing, so it is a motivation source, not a baseline.
