@@ -13,7 +13,7 @@ import numpy as np
 
 from .adapters.base import EngineAdapter
 from .model import History, Op, OpKind
-from .oracle import FailureClass, Finding, QueryVerdict, classify_probe, classify_query
+from .oracle import LAG_REPEATS, FailureClass, Finding, QueryVerdict, classify_probe, classify_query
 from .snapshot import Snapshot
 
 
@@ -151,9 +151,9 @@ def run_history(
                     unsynced_ghosts = [h.id for h in hits if h.id in snap.deleted and not snap.deleted[h.id].synced]
                     unsynced_stale = [h.id for h in hits if h.id in snap.live and h.version is not None and h.version != snap.live[h.id].version and not snap.writes[h.id].synced]
                     if fresh_missing or unsynced_ghosts or unsynced_stale:
-                        repeat = adapter.query(op.query, op.k, op.filter)
+                        repeat = [adapter.query(op.query, op.k, op.filter) for _ in range(LAG_REPEATS)]
                         adapter.flush()
-                        after = adapter.query(op.query, op.k, op.filter)
+                        after = [adapter.query(op.query, op.k, op.filter) for _ in range(LAG_REPEATS)]
                 v = classify_query(snap, i, op.query, op.k, op.filter, hits, after, adapter.metric, hits_repeat=repeat, lookup=adapter.get)
                 if after is not None:
                     unsynced = 0

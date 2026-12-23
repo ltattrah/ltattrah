@@ -48,8 +48,9 @@ def test_single_fault_engines_are_classified_precisely(engine, expected):
     assert classes == {expected}, f"{engine}: spurious classes {classes - {expected}}: {res.class_counts()}"
 
 
-def test_approximate_engine_only_costs_recall():
-    res = run_history(factory("faulty-approx"), generate(5, SMALL))
+@pytest.mark.parametrize("seed", range(5, 25))
+def test_approximate_engine_only_costs_recall(seed):
+    res = run_history(factory("faulty-approx"), generate(seed, SMALL))
     assert res.violation_classes() == set()
     assert res.mean_recall() < 1.0
     assert res.class_counts()["approximation"] > 0
@@ -125,3 +126,11 @@ def test_reference_log_survives_a_torn_tail(tmp_path):
     eng.upsert([_rec(3)])
     eng.restart()
     assert set(eng.mem) == {2, 3}
+
+
+@pytest.mark.parametrize("engine", ["reference", *sorted(CONTROLS)])
+def test_controls_hold_when_mutated_records_are_rare(engine):
+    """Regression: with uniform queries only, three of five planted faults were missed at 50k records."""
+    p = GenParams(n_initial=10_000, n_ops=300, dim=16, k=10, restart_every=110)
+    res = run_history(lambda path: REGISTRY[engine](path=path, dim=p.dim), generate(1, p))
+    assert check_controls([res.summary()]) == []

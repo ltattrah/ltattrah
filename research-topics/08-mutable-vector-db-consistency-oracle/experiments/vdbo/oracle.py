@@ -16,6 +16,7 @@ import numpy as np
 from .model import Filter, Hit
 from .snapshot import Snapshot, distances
 
+LAG_REPEATS = 5  # queries on each side of the flush probe; an engine that misses at random with p = 0.5 passes for lagging in 2**-10 of cases
 TIE_EPS = 1e-5  # relative tolerance for "same distance" when applying the tie rule
 
 
@@ -61,14 +62,15 @@ def classify_query(
     k: int,
     filt: Filter,
     hits: list[Hit],
-    hits_after_flush: Optional[list[Hit]],
+    hits_after_flush: Optional[list[list[Hit]]],
     metric: str,
-    hits_repeat: Optional[list[Hit]] = None,
+    hits_repeat: Optional[list[list[Hit]]] = None,
     lookup: Optional[Callable[[int], Optional[Hit]]] = None,
 ) -> QueryVerdict:
-    """``hits_repeat`` is a second query issued *before* any flush. Visibility lag is declared only when
-    the discrepancy is stable across both pre-flush queries and resolves after the flush; otherwise a
-    nondeterministic approximate engine could be mistaken for a lagging one.
+    """``hits_repeat`` holds ``LAG_REPEATS`` repeats of the query issued *before* any flush and
+    ``hits_after_flush`` as many issued after it. Visibility lag is declared only when the discrepancy is
+    present in every repeat before the flush and absent from every one after it; otherwise a
+    nondeterministic approximate engine is mistaken for a lagging one.
 
     ``lookup`` is a point-lookup callable used only for exact neighbours that are missing after a
     restart or crash: if the record cannot be fetched by id (or comes back with an old version) the
@@ -81,16 +83,14 @@ def classify_query(
     verdict = QueryVerdict(op_index=op_index, k=k, n_exact=n_exact, recall=0.0)
     fdesc = filt.describe()
 
-    after_by_id: Optional[dict[int, Hit]] = {h.id: h for h in hits_after_flush} if hits_after_flush is not None else None
-    repeat_by_id: Optional[dict[int, Hit]] = {h.id: h for h in hits_repeat} if hits_repeat is not None else None
+    after = [{h.id: h for h in hs} for hs in hits_after_flush] if hits_after_flush is not None else None
+    repeats = [{h.id: h for h in hs} for hs in hits_repeat or []]
 
     def stable_before_flush(rid: int, version: Optional[int]) -> bool:
-        if repeat_by_id is None:
-            return True
-        return rid in repeat_by_id and repeat_by_id[rid].version == version
+        return all(rid in r and r[rid].version == version for r in repeats)
 
     def stably_missing_before_flush(rid: int) -> bool:
-        return repeat_by_id is None or rid not in repeat_by_id
+        return all(rid not in r for r in repeats)
 
     returned: set[int] = set()
     valid_returned: set[int] = set()
@@ -101,7 +101,7 @@ def classify_query(
                 d = snap.deleted[h.id]
                 if snap.epoch > d.epoch:
                     verdict.findings.append(Finding(op_index, FailureClass.DURABILITY_LOSS, h.id, f"deleted id returned after restart (delete at op {d.op_index}, v{d.last_version})", fdesc))
-                elif not d.synced and after_by_id is not None and h.id not in after_by_id and stable_before_flush(h.id, h.version):
+                elif not d.synced and after is not None and all(h.id not in a for a in after) and stable_before_flush(h.id, h.version):
                     verdict.findings.append(Finding(op_index, FailureClass.VISIBILITY_LAG, h.id, f"unsynced delete (op {d.op_index}) still visible; gone after flush", fdesc))
                 else:
                     verdict.findings.append(Finding(op_index, FailureClass.GHOST_RESULT, h.id, f"deleted id returned (delete at op {d.op_index}, v{d.last_version}, synced={d.synced})", fdesc))
@@ -111,7 +111,7 @@ def classify_query(
         rec = snap.live[h.id]
         if h.version is not None and h.version != rec.version:
             w = snap.writes[h.id]
-            resolved = after_by_id is not None and (h.id not in after_by_id or after_by_id[h.id].version == rec.version)
+            resolved = after is not None and all(h.id not in a or a[h.id].version == rec.version for a in after)
             if snap.epoch > w.epoch:
                 verdict.findings.append(Finding(op_index, FailureClass.DURABILITY_LOSS, h.id, f"version v{h.version} returned after restart; current v{rec.version} written at op {w.op_index}", fdesc))
             elif not w.synced and resolved and stable_before_flush(h.id, h.version):
@@ -130,7 +130,6 @@ def classify_query(
     exact_or_tie_returned = valid_returned & (exact_ids | tie_ok)
     verdict.recall = (min(len(exact_or_tie_returned), n_exact) / n_exact) if n_exact else 1.0
 
-    after = {h.id for h in hits_after_flush} if hits_after_flush is not None else None
     # Items strictly inside the k-th distance must be returned. Items *at* the k-th distance form a tie
     # group; any member may stand in for another, so a boundary item is "missing" only when the engine
     # returned fewer boundary members than the exact set needs.
@@ -149,7 +148,7 @@ def classify_query(
             if got.version is not None and got.version != cur:
                 verdict.findings.append(Finding(op_index, FailureClass.DURABILITY_LOSS, mid, f"record reverted to v{got.version} after restart/crash, expected v{cur}", fdesc))
                 continue
-        if not w.synced and after is not None and mid in after and stably_missing_before_flush(mid):
+        if not w.synced and after is not None and all(mid in a for a in after) and stably_missing_before_flush(mid):
             verdict.findings.append(Finding(op_index, FailureClass.VISIBILITY_LAG, mid, f"fresh write (op {w.op_index}) missing, visible after flush", fdesc))
         elif not w.synced and after is None:
             verdict.findings.append(Finding(op_index, FailureClass.APPROXIMATION, mid, f"fresh write (op {w.op_index}) missing; no flush probe available", fdesc))

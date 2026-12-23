@@ -70,7 +70,9 @@ Only rules 8 and 12 depend on approximation tolerance, and they are reported as 
 
 ## 5. Probe protocol
 
-Because approximate engines may be nondeterministic, **visibility lag** requires three observations: the original query, a **repeat query** with no intervening operation, and a query **after `flush`**. Lag is declared only when the discrepancy is identical on the first two and gone on the third. Without this rule a random top-k swap by an approximate engine can masquerade as lag (found by fault injection; see `LOG.md`).
+Because approximate engines may be nondeterministic, **visibility lag** requires the discrepancy to appear in the original query and in all of 5 repeats with no intervening operation, and to be gone from all of 5 queries after `flush` (`LAG_REPEATS` in `vdbo/oracle.py`). The first version used one repeat and one post-flush query. An engine that misses an item at random with p = 0.5 then passes for lagging in 1 of 4 initial misses; with 5 and 5 it is about 1 in 1,000.
+
+This does not settle one case: a deterministic approximate engine whose `flush` also changes the index (for example by sealing a segment) can start returning a missed item for reasons unrelated to visibility. Lag declared from a *missing* item on an approximate index therefore needs confirmation on an exact index. Lag declared from a stale version or a deleted id does not.
 
 The runner issues the repeat and flush probes only when a discrepancy involves an unsynced write or delete, so the probe cost is proportional to the number of fresh mutations near the query, not to the number of queries.
 
@@ -101,6 +103,7 @@ Crash mode wraps any adapter in a child process (`adapters/crash.py`) and kills 
 - Integer ids, one vector per record, one dense vector space, L2 metric by default.
 - `flush` is a no-op on all three real engines, so visibility lag is unobservable there; any fresh-write discrepancy on them is classified as approximation with the detail "no flush probe available".
 - Qdrant local mode is not the production server; a server-mode adapter (Docker) is needed before any claim about Qdrant.
+- **Query placement decides what can be detected.** Uniform queries over a large collection almost never return a mutated record, so contract rules are never exercised. Half of all queries now target a recent mutation (`focus_share`). Recall figures therefore describe this mixed workload and must not be compared with published recall on uniform queries.
 - **Lag is invisible without a sync point.** On engines whose adapter exposes no `flush` (Chroma, LanceDB, Qdrant local, sqlite-vec) a missing fresh write is reported as approximation with the note "no flush probe available", never as lag. Check those notes before claiming an engine has no lag.
 - **`rebuild` is not always a rebuild.** It is a no-op for Chroma and Qdrant local, and Milvus Lite 3.2.2 `compact` was observed to rewrite nothing. Only LanceDB (`optimize`, index build) and sqlite-vec (`VACUUM`) test a crash during a rebuild; the campaign table counts the kills that landed in flight.
 - **SIGKILL is process-level durability, not power loss.** Data the engine handed to the kernel survives a kill even without `fsync`. Losing the page cache needs a block-device or VM-level fault injector (dm-log-writes / CrashMonkey-style); until then C6 is verified only against application buffers.

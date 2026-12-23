@@ -23,6 +23,7 @@ class GenParams:
     upsert_share: float = 0.4  # of mutations: share that are upserts (rest split insert/delete)
     delete_share: float = 0.3
     filter_share: float = 0.6  # of queries: share that carry a metadata filter
+    focus_share: float = 0.5  # of queries: share aimed at a recently mutated record (see _focused_query)
     duplicate_share: float = 0.05  # of inserts: share that copy an existing live vector exactly
     rebuild_every: int = 100  # ops between rebuild hints (0 disables)
     flush_every: int = 50  # ops between flushes (0 disables)
@@ -53,6 +54,22 @@ def _sample_filter(rng: np.random.Generator) -> Filter:
     return Filter(cat=str(CATEGORIES[rng.integers(len(CATEGORIES))]), num_min=lo, num_max=min(hi, NUM_RANGE[1]))
 
 
+def _focused_query(rng: np.random.Generator, recent: list[tuple[Record | None, Record | None]], filter_share: float) -> tuple[np.ndarray, Filter]:
+    """Aim at a recent mutation, given as (record before, record after).
+
+    Uniform queries stop testing anything as the collection grows: with 600 mutations in 50k records the
+    top-k almost never contains a mutated record, and planted faults go unnoticed. Position and filter are
+    drawn independently from the old and new state, because each fault shows in a different combination:
+    a ghost near the old vector, a filter fault near the new vector under the old metadata."""
+    age = min(int(rng.geometric(0.1)), len(recent))  # mostly the last few mutations, sometimes much older
+    states = [r for r in recent[-age] if r is not None]
+    at = states[rng.integers(len(states))]
+    vec = (at.vector + rng.normal(0.0, 0.01, size=at.vector.shape)).astype(np.float32)
+    if rng.random() >= filter_share:
+        return vec, Filter()
+    return vec, Filter(cat=states[rng.integers(len(states))].metadata["cat"])
+
+
 def generate(seed: int, params: GenParams | None = None) -> History:
     p = params or GenParams()
     rng = np.random.default_rng(seed)
@@ -61,6 +78,7 @@ def generate(seed: int, params: GenParams | None = None) -> History:
     live: dict[int, Record] = {}
     next_id = 1
     ops: list[Op] = []
+    recent: list[tuple[Record | None, Record | None]] = []
 
     def new_record(rng: np.random.Generator) -> Record:
         nonlocal next_id
@@ -100,15 +118,20 @@ def generate(seed: int, params: GenParams | None = None) -> History:
                 old = live[int(rng.choice(list(live.keys())))]
                 new = Record(id=old.id, version=old.version + 1, vector=_sample_vector(rng, centers, p.cluster_spread), metadata=_sample_metadata(rng))
                 live[old.id] = new
+                recent.append((old, new))
                 ops.append(Op(OpKind.UPSERT, record=new))
             elif u < p.upsert_share + p.delete_share:
                 victim = int(rng.choice(list(live.keys())))
-                del live[victim]
+                recent.append((live.pop(victim), None))
                 ops.append(Op(OpKind.DELETE, id=victim))
             else:
                 rec = new_record(rng)
                 live[rec.id] = rec
+                recent.append((None, rec))
                 ops.append(Op(OpKind.INSERT, record=rec))
+        elif recent and rng.random() < p.focus_share:
+            q, f = _focused_query(rng, recent, p.filter_share)
+            ops.append(Op(OpKind.QUERY, query=q, k=p.k, filter=f))
         else:
             q = _sample_vector(rng, centers, p.cluster_spread * 1.5)
             f = _sample_filter(rng) if rng.random() < p.filter_share else Filter()
