@@ -121,7 +121,7 @@ These replace the uniform-query 2k tables from earlier today, which remain valid
 
 ## 2026-12-24 — Day 4: concurrent histories, first real violations
 
-**Built.** `vdbo/concurrent.py` runs writer, reader and maintenance threads, logs the start and end of every call, and flags a result only if no valid order of the overlapping writes explains it. `concurrent_campaign.py` runs it. Validation: 21 tests; in 6,000 random small histories compared with exhaustive search, no explainable history was flagged and over 90 % of the impossible ones were caught; all nine planted concurrency faults were detected on every seed.
+**Built.** `vdbo/concurrent.py` runs writer, reader and maintenance threads, logs the start and end of every call, and flags a result only if no valid order of the overlapping writes explains it. `concurrent_campaign.py` runs it. Validation: 21 tests; in 6,000 random small histories compared with exhaustive search, no explainable history was flagged and over 90 % of the impossible ones were caught; all nine planted concurrency faults were detected over three seeds. Eight were caught on every seed; `faulty-nonmonotonic` was missed on one of three, so a zero for non_monotonic_read is weak evidence.
 
 **Found** (tables, reproductions and limits in `analysis/2026-12-24-concurrent.md`).
 1. **Chroma 1.5.9**: a filtered query can return a record whose metadata contradicts the filter, or that never existed in that combination.

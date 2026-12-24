@@ -4,7 +4,9 @@ Three writer threads, three reader threads and one maintenance thread (rebuild a
 
 The thread interleaving is not reproducible, so counts change from run to run. Controls and the serialized runs: commit 3f14f3d. Real engines with concurrent writers: 7cb0bd7, which differs only in the name of the output directory.
 
-## Controls: every planted fault detected, both clean engines clean
+## Controls: every planted fault detected over three seeds, both clean engines clean
+
+`faulty-nonmonotonic` was caught on seeds 2 and 3 only, and `faulty-torn-snapshot` gave 2 to 7 hits per seed. Zeros in those two columns are therefore weak evidence.
 
 | engine | version | writes | reads | reads overlapping a write | reads with contested hit | reads with order constraint | call errors | ghost result | stale version | filter inconsistency | torn record | duplicate id | missing item | lost update | durability loss | non monotonic read | torn snapshot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
