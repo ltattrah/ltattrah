@@ -139,3 +139,11 @@ sqlite-vec was clean. The same engines had 0 violations in every sequential camp
 **Literature.** VDBFuzz detects crashes only and names a correctness oracle for search results as future work. The TestVDB artifact was read in part; its paper is still unseen. New neighbour: recall-bounded staleness (arXiv 2610.15130). CANDOR-Bench is still unread.
 
 **Next.** Report upstream if approved; read the Chroma source for the cause; server-mode engines; replay of historical bugs.
+
+**Later the same day: checking upstream before reporting.**
+- The Milvus Lite flush bug was already known to a maintainer and is fixed on main (PR 407, merged today). It is no longer a new finding.
+- Rerunning the campaign on main exposed a second bug that the fix does not cover: a filtered search overlapping the re-insert of a deleted id returns the deleted row. Cause confirmed; a one-line reordering removes it.
+- So the count is now: two anomalies with no upstream report found (Chroma filter, Milvus Lite re-insert) and two known ones (LanceDB duplicates, Milvus Lite flush).
+- Bug report drafts for the two unreported ones are in `findings/reports/`. Not posted.
+
+**Lesson.** Test the development branch, not only the release, before calling a bug new.
