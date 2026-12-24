@@ -18,6 +18,7 @@ from .base import EngineAdapter
 
 class ReferenceEngine(EngineAdapter):
     name = "reference"
+    exact = True
     has_flush = True
     has_restart = True
     advertised = {c: "strict" for c in ("insert_visibility", "read_your_write", "version_replacement", "delete_safety", "filter_consistency", "durability", "restart_recovery")}

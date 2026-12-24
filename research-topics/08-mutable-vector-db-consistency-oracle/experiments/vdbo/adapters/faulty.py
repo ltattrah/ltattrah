@@ -160,6 +160,7 @@ class ApproximateEngine(ReferenceEngine):
     """Correct on every contract but approximate: with probability p it swaps the k-th result for the (k+1)-th."""
 
     name = "faulty-approx"
+    exact = False
 
     def __init__(self, path: str, dim: int, metric: str = "l2", p: float = 0.5) -> None:
         super().__init__(path, dim, metric)

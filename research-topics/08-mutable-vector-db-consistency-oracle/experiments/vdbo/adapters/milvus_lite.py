@@ -19,6 +19,7 @@ COLLECTION = "vdbo"
 
 class MilvusLiteEngine(EngineAdapter):
     name = "milvus-lite"
+    exact = True  # FLAT index
     has_flush = True
     has_restart = True
     consistency = "Strong"

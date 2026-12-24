@@ -19,6 +19,7 @@ class LanceDBEngine(EngineAdapter):
     has_flush = False
     has_restart = True
     use_index = False
+    exact = True
     nprobes = 4  # fixed: the default widens until it has searched every partition of a small index, i.e. an exact scan
     advertised = {
         "insert_visibility": "immediate; unindexed rows are scanned with the index (when present)",
@@ -104,5 +105,6 @@ class LanceDBEngine(EngineAdapter):
     def indexed(cls, **kw) -> "LanceDBEngine":
         eng = cls(**kw)
         eng.use_index = True
+        eng.exact = False
         eng.name = "lancedb-ivfflat"
         return eng

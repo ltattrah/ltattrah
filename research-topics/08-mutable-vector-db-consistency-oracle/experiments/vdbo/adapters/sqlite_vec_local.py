@@ -13,6 +13,7 @@ from .base import EngineAdapter
 
 class SqliteVecEngine(EngineAdapter):
     name = "sqlite-vec"
+    exact = True
     has_flush = False
     has_restart = True
     advertised = {c: "SQLite transactional semantics (exact search, synchronous=FULL)" for c in ("insert_visibility", "read_your_write", "version_replacement", "delete_safety", "filter_consistency", "durability", "restart_recovery")}
@@ -29,8 +30,13 @@ class SqliteVecEngine(EngineAdapter):
     def close(self) -> None:
         self.db.close()
 
+    def session(self) -> "SqliteVecEngine":
+        s = SqliteVecEngine(path=self.path, dim=self.dim, metric=self.metric)  # one connection per thread
+        s.open()
+        return s
+
     def upsert(self, records: list[Record]) -> None:
-        self.db.execute("BEGIN")
+        self.db.execute("BEGIN IMMEDIATE")
         for r in records:
             blob = sqlite_vec.serialize_float32(r.vector.astype(np.float32).tolist())
             cur = self.db.execute("UPDATE vec SET vector = ?, cat = ?, num = ?, ver = ? WHERE id = ?", (blob, r.metadata["cat"], int(r.metadata["num"]), r.version, r.id))
@@ -39,7 +45,7 @@ class SqliteVecEngine(EngineAdapter):
         self.db.execute("COMMIT")
 
     def delete(self, ids: list[int]) -> None:
-        self.db.execute("BEGIN")
+        self.db.execute("BEGIN IMMEDIATE")
         for i in ids:
             self.db.execute("DELETE FROM vec WHERE id = ?", (i,))
         self.db.execute("COMMIT")

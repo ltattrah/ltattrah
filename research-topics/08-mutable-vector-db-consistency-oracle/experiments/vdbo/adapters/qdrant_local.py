@@ -15,6 +15,7 @@ COLLECTION = "vdbo"
 
 class QdrantLocalEngine(EngineAdapter):
     name = "qdrant-local"
+    exact = True
     has_flush = False  # local mode has no explicit sync point exposed to clients
     has_restart = True
     advertised = {
