@@ -6,6 +6,7 @@ binary: set QDRANT_BIN to its path.
 """
 from __future__ import annotations
 
+import copy
 import ctypes
 import os
 import shutil
@@ -121,6 +122,11 @@ class QdrantServerEngine(QdrantLocalEngine):
 
     def _connect(self) -> QdrantClient:
         return QdrantClient(url=self.url, timeout=30)
+
+    def session(self) -> "QdrantServerEngine":
+        twin = copy.copy(self)  # own HTTP client per thread, same server
+        twin.client, twin.server = self._connect(), None
+        return twin
 
     def close(self) -> None:
         self.client.close()

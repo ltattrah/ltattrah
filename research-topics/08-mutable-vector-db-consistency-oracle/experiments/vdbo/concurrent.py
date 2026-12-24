@@ -207,10 +207,15 @@ def check(trace: Trace) -> Report:
                 due &= nums >= f.num_min
             if f.num_max is not None:
                 due &= nums <= f.num_max
-            if len(r.hits) >= r.k:
+            full = len(r.hits) >= r.k
+            if full:
                 worst = max((d for _, d in valid), default=-INF)
                 due &= d2 < worst * (1 - DIST_TOL) - 1e-6
-            for j in np.flatnonzero(due):
+            missing = np.flatnonzero(due)
+            if len(missing) and not full:  # one finding per query: which of the candidates was dropped is unknown
+                out.append(Violation("missing_item", ri, None, f"returned {len(r.hits)} of {r.k} although {len(r.hits) + len(missing)} or more items match"))
+                missing = ()
+            for j in missing:
                 out.append(Violation("missing_item", ri, int(ids[j]), f"v{recs[j].version} was acknowledged {(r.inv - max(resp[j], 0)) * 1e3:.2f} ms before the query and is closer than a returned item"))
 
     # quiescent state

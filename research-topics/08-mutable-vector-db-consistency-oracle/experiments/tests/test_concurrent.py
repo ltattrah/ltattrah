@@ -90,6 +90,14 @@ def test_missing_item_only_for_exact_engines():
     assert classes(w, r, exact=False) == []
 
 
+def test_short_result_is_one_finding():
+    many = [Write(i, rec(i, 1, float(i)), -1, 0) for i in range(1, 30)]
+    r = read([w.record for w in many[:9]], 5, 6)
+    v = check(Trace("t", True, many, [r])).violations
+    assert [x.cls for x in v] == ["missing_item"]
+    assert classes(many, [read([w.record for w in many[:10]], 5, 6)], exact=True) == []
+
+
 # ---- comparison with exhaustive search
 
 

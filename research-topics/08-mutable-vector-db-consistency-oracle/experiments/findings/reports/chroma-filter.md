@@ -44,13 +44,20 @@ print(f"chromadb {chromadb.__version__}: {wrong} of {queries} queries with where
 
 | Client | Queries that returned a non-matching record |
 |---|---|
-| `PersistentClient`, script above | 108 of 869, and 110 of 878 in a second run |
-| `HttpClient` with `chroma run`, same test for 12 s | 176 of 1,594 |
-| `PersistentClient`, same calls one after another | 0 of 834 |
+| 1.5.9, `PersistentClient`, script above | 108 of 869, and 110 of 878 in a second run |
+| 1.5.9, `HttpClient` with `chroma run`, same test for 12 s | 176 of 1,594 |
+| main at de23e66, built from source, script above | 150 of 662, and 144 of 684 in a second run |
+| 1.5.9 and main, same calls one after another | 0 of 834, 0 of 952 |
 
-There is a similar effect with `delete`. If the writer alternates `upsert(state a)` and `delete`, a query that overlaps the delete can return `x` with metadata `None` (169 of 882 queries).
+There is a similar effect with `delete`. If the writer alternates `upsert(state a)` and `delete`, a query that overlaps the delete can return `x` with metadata `None` (1.5.9: 169 of 882 queries; main: 61 of 671).
 
-It looks as if the filter and the distances are computed first and the metadata is read afterwards, without a common snapshot. That is a guess from the behaviour; I have not traced it in the source.
+**Likely cause.** `LocalExecutor::knn` in `rust/frontend/src/executor/local.rs` reads three times without a common snapshot:
+
+1. `self.get(filter_plan, ...)` fetches the ids that match `where` from SQLite.
+2. `hnsw_reader.query_embedding(...)` ranks those ids by distance.
+3. `self.get(projection_plan, ...)` fetches metadata and documents by id, with `where_clause: None`.
+
+An upsert between steps gives a mix of old and new data, and a delete before step 3 gives `None`. A delete between steps 1 and 2 would make `get_offset_id_by_user_id` fail; I saw `Error finding id` once in the 671 delete-test queries on main. That may be one source of the error in #7032.
 
 This matters where `where` separates data, for example by user or status, because a caller can receive metadata its filter should have excluded. If concurrent reads and writes are not meant to give consistent results, a note in the documentation would help.
 
@@ -58,7 +65,7 @@ I searched the existing issues and found no report of this.
 
 ## Versions
 
-Chroma 1.5.9 (latest on PyPI), Python 3.13.18, Linux x86_64 (glibc 2.39)
+Chroma 1.5.9 (latest on PyPI) and main at de23e66, Python 3.13.18, Linux x86_64 (glibc 2.39)
 
 ## Relevant log output
 
