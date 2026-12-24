@@ -16,6 +16,7 @@ python reproduce.py --small            # tests + short restart and crash campaig
 - `vdbo/` — the oracle package: `model.py`, `generator.py`, `snapshot.py`, `oracle.py`, `runner.py`, `reducer.py`, `adapters/`.
 - `campaign.py` — engines × intensities × seeds × (restart | crash); writes `summary.jsonl`, `findings.jsonl`, `table.md`, `minimized/` into `runs/<stamp>-<hash>/` with `run.json` provenance.
 - `concurrent_campaign.py` — the same oracle idea with concurrent clients; `--engines controls ...`, `--serial-writes 1` for engines that need serialized writes.
+- Server engines: `chroma-server` works out of the box; `qdrant-server` and `qdrant-server-hnsw` need `QDRANT_BIN=/path/to/qdrant` (built here from tag v1.21.0 with `cargo build --release --bin qdrant`).
 - `findings/` — standalone reproductions that use only the engine's own client.
 - `reproduce.py` — one-command entry point (`--small` for the smoke version).
 - `tests/` — pytest suite validating classifier precision against known faults.

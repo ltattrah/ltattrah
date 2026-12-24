@@ -5,7 +5,7 @@ Beyond Static Recall: A Black-Box Consistency and Freshness Oracle for Mutable V
 ## Decision gates (from RESEARCH_STRATEGY.md section 10)
 
 - [ ] Gate 1 (Day 25). Fewer than 4 engines with mutation, filter, and restart support runnable locally → substitute or stop.
-- [ ] Gate 2 (Day 60). No reproducible semantic anomaly after four engines and stress histories → stop (portfolio stop condition); move to Topic 06. *2026-12-24: stop condition not met. Four reproducible anomalies in Chroma, Milvus Lite (two) and LanceDB; two of them have no upstream report that we found (Chroma filter, Milvus Lite re-insert), see `experiments/analysis/2026-12-24-concurrent.md`. Server engines still to do.*
+- [ ] Gate 2 (Day 60). No reproducible semantic anomaly after four engines and stress histories → stop (portfolio stop condition); move to Topic 06. *2026-12-24: stop condition not met. Five reproducible anomalies in four engines (Qdrant server, Chroma, Milvus Lite twice, LanceDB); three have no upstream report that we found, see `experiments/analysis/2026-12-24-concurrent.md`. Milvus server still to do.*
 
 ## 90-day plan
 

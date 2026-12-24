@@ -1,75 +1,80 @@
 # Concurrent campaigns, 2026-12-24
 
-Three writer threads, three reader threads and one maintenance thread (rebuild and flush every 0.25 s); 2,000 initial records, dim 16, k 10; seeds 1 to 3; 200 writes per writer. Rule: a result is flagged only if no valid order of the overlapping writes explains it. Counts are results flagged, not distinct bugs: one duplicated row is counted by every query that returns it.
+Three writer threads, three reader threads and one maintenance thread (rebuild and flush every 0.25 s); 2,000 initial records, dim 16, k 10; seeds 1 to 3; 200 writes per writer. Rule: a result is flagged only if no valid order of the overlapping writes explains it. All tables: commit a5afa41. They replace the tables of the same morning, which used weaker controls and counted a short result once per matching item.
 
-The thread interleaving is not reproducible, so counts change from run to run. Controls and the serialized runs: commit 3f14f3d. Real engines with concurrent writers: 7cb0bd7, which differs only in the name of the output directory.
+Counts are flagged results, not distinct bugs. The interleaving is not reproducible, so counts change from run to run.
 
-## Controls: every planted fault detected over three seeds, both clean engines clean
-
-`faulty-nonmonotonic` was caught on seeds 2 and 3 only, and `faulty-torn-snapshot` gave 2 to 7 hits per seed. Zeros in those two columns are therefore weak evidence.
+## Controls: every planted fault detected on every seed, both clean engines clean
 
 | engine | version | writes | reads | reads overlapping a write | reads with contested hit | reads with order constraint | call errors | ghost result | stale version | filter inconsistency | torn record | duplicate id | missing item | lost update | durability loss | non monotonic read | torn snapshot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| reference | n/a | 1800 | 3763 | 3422 | 959 | 2105 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| faulty-approx | n/a | 1800 | 3680 | 3346 | 939 | 2034 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| faulty-ghost | n/a | 1800 | 3777 | 3435 | 954 | 2094 | 0 | 1367 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
-| faulty-stale | n/a | 1800 | 3803 | 3465 | 713 | 2125 | 0 | 0 | 4512 | 0 | 0 | 0 | 3417 | 25 | 25 | 0 | 0 |
-| faulty-filter | n/a | 1800 | 3647 | 3317 | 834 | 2034 | 0 | 0 | 0 | 968 | 0 | 0 | 1254 | 0 | 0 | 0 | 0 |
-| faulty-async | n/a | 1800 | 2624 | 1969 | 286 | 1373 | 0 | 260 | 1085 | 0 | 0 | 0 | 1815 | 0 | 0 | 0 | 0 |
-| faulty-torn-record | n/a | 1800 | 3339 | 2790 | 601 | 1785 | 0 | 0 | 0 | 0 | 338 | 0 | 0 | 0 | 0 | 0 | 0 |
-| faulty-torn-snapshot | n/a | 1800 | 1285 | 961 | 230 | 585 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
-| faulty-duplicate | n/a | 1800 | 3593 | 3108 | 929 | 1883 | 0 | 1 | 0 | 0 | 0 | 104 | 0 | 0 | 0 | 17 | 0 |
-| faulty-lost-update | n/a | 1800 | 3380 | 2859 | 424 | 1848 | 0 | 1456 | 3469 | 0 | 0 | 0 | 3448 | 294 | 0 | 0 | 0 |
-| faulty-nonmonotonic | n/a | 1800 | 7568 | 7207 | 1410 | 4490 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
+| reference | n/a | 1800 | 3477 | 3158 | 983 | 1931 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| faulty-approx | n/a | 1800 | 3550 | 3227 | 911 | 1967 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| faulty-ghost | n/a | 1800 | 3547 | 3225 | 990 | 2013 | 0 | 1426 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| faulty-stale | n/a | 1800 | 3483 | 3169 | 733 | 1904 | 0 | 0 | 4291 | 0 | 0 | 0 | 3205 | 29 | 29 | 0 | 0 |
+| faulty-filter | n/a | 1800 | 3450 | 3129 | 853 | 1879 | 0 | 0 | 0 | 910 | 0 | 0 | 1118 | 0 | 0 | 0 | 0 |
+| faulty-async | n/a | 1800 | 2331 | 1812 | 306 | 1235 | 0 | 296 | 1017 | 0 | 0 | 0 | 1610 | 0 | 0 | 0 | 0 |
+| faulty-torn-record | n/a | 1800 | 2917 | 2493 | 541 | 1573 | 0 | 0 | 0 | 0 | 310 | 0 | 0 | 0 | 0 | 0 | 0 |
+| faulty-torn-snapshot | n/a | 1800 | 583 | 283 | 132 | 178 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 42 |
+| faulty-duplicate | n/a | 1800 | 3425 | 2997 | 907 | 1842 | 0 | 2 | 0 | 0 | 0 | 88 | 0 | 0 | 0 | 14 | 0 |
+| faulty-lost-update | n/a | 1800 | 2964 | 2456 | 388 | 1569 | 0 | 1233 | 3190 | 0 | 0 | 0 | 3333 | 277 | 0 | 0 | 0 |
+| faulty-nonmonotonic | n/a | 1800 | 14697 | 14392 | 3073 | 8948 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 66 | 0 |
+
+Two controls were too weak in the first version (one was missed on one seed of three). Their race windows are now longer: 18 to 30 hits per seed for `faulty-nonmonotonic`, 13 to 15 for `faulty-torn-snapshot`. The extra classes that `faulty-duplicate` triggers are true effects: in six runs, all 71 returned the leftover old copy.
 
 ## Real engines, three concurrent writers
 
 | engine | version | writes | reads | reads overlapping a write | reads with contested hit | reads with order constraint | call errors | ghost result | stale version | filter inconsistency | torn record | duplicate id | missing item | lost update | durability loss | non monotonic read | torn snapshot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| chroma | chromadb 1.5.9 (PersistentClient, HNSW) | 1800 | 2239 | 1919 | 573 | 1142 | 0 | 0 | 0 | 2 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
-| chroma-smallsync | chromadb 1.5.9 (PersistentClient, HNSW, sync_threshold=20) | 1800 | 2221 | 1907 | 563 | 1191 | 0 | 0 | 0 | 4 | 9 | 0 | 0 | 0 | 0 | 0 | 0 |
-| milvus-lite | pymilvus 3.0.7 / milvus-lite 3.2.2 (Strong, FLAT) | 1800 | 2132 | 1832 | 645 | 1103 | 0 | 1 | 15 | 0 | 0 | 0 | 20 | 0 | 0 | 0 | 0 |
-| sqlite-vec | sqlite-vec 0.1.9 on SQLite 3.55.0 | 1800 | 7963 | 7038 | 946 | 4607 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| lancedb | lancedb 0.42.1 (flat scan) | 1800 | 2325 | 2025 | 525 | 1147 | 76 | 0 | 0 | 0 | 0 | 167 | 0 | 2 | 0 | 0 | 0 |
-| lancedb-ivfflat | lancedb 0.42.1 (IVF_FLAT at rebuild, sqrt(n) partitions, nprobes=4) | 1800 | 3283 | 2983 | 720 | 1738 | 49 | 0 | 0 | 0 | 0 | 78 | 0 | 0 | 0 | 0 | 0 |
+| chroma | chromadb 1.5.9 (PersistentClient, HNSW) | 1800 | 2238 | 1935 | 589 | 1169 | 0 | 0 | 0 | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| chroma-smallsync | chromadb 1.5.9 (PersistentClient, HNSW, sync_threshold=20) | 1800 | 2263 | 1949 | 573 | 1173 | 0 | 0 | 0 | 4 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
+| chroma-server | chromadb 1.5.9 (chroma run, HTTP client, HNSW) | 1800 | 2156 | 1856 | 819 | 1134 | 1 | 0 | 0 | 6 | 13 | 0 | 0 | 0 | 0 | 0 | 0 |
+| qdrant-server | qdrant server 1.21.0 (exact search, aggressive optimizer) | 1800 | 3415 | 3093 | 930 | 1900 | 0 | 0 | 0 | 5 | 16 | 0 | 4 | 0 | 0 | 0 | 0 |
+| qdrant-server-hnsw | qdrant server 1.21.0 (HNSW search, aggressive optimizer) | 1800 | 3363 | 3044 | 902 | 1881 | 0 | 0 | 0 | 8 | 19 | 0 | 0 | 0 | 0 | 0 | 0 |
+| sqlite-vec | sqlite-vec 0.1.9 on SQLite 3.55.0 | 1800 | 7244 | 5573 | 804 | 3870 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| lancedb | lancedb 0.42.1 (flat scan) | 1800 | 1857 | 1557 | 461 | 942 | 102 | 0 | 0 | 0 | 0 | 88 | 0 | 3 | 0 | 0 | 0 |
+| lancedb-ivfflat | lancedb 0.42.1 (IVF_FLAT at rebuild, sqrt(n) partitions, nprobes=4) | 1800 | 3211 | 2911 | 680 | 1677 | 60 | 0 | 0 | 0 | 0 | 93 | 0 | 2 | 0 | 0 | 0 |
 
-The call errors for LanceDB are all compaction commit conflicts in the maintenance thread, which its message says to retry. No client write or query failed.
+LanceDB's call errors are compaction commit conflicts in the maintenance thread, which its message says to retry. `chroma-server` had one failed call.
 
 ## Real engines, writes and flushes serialized, readers concurrent
 
 | engine | version | writes | reads | reads overlapping a write | reads with contested hit | reads with order constraint | call errors | ghost result | stale version | filter inconsistency | torn record | duplicate id | missing item | lost update | durability loss | non monotonic read | torn snapshot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| milvus-lite | pymilvus 3.0.7 / milvus-lite 3.2.2 (Strong, FLAT) | 1800 | 5026 | 4549 | 755 | 2910 | 0 | 3 | 7 | 0 | 0 | 0 | 14 | 0 | 0 | 0 | 0 |
-| lancedb-ivfflat | lancedb 0.42.1 (IVF_FLAT at rebuild, sqrt(n) partitions, nprobes=4) | 1800 | 15575 | 8550 | 1021 | 9224 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| milvus-lite | pymilvus 3.0.7 / milvus-lite 3.2.2 (Strong, FLAT) | 1800 | 4802 | 4237 | 783 | 2766 | 0 | 3 | 4 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
+| lancedb | lancedb 0.42.1 (flat scan) | 1800 | 14721 | 10928 | 1140 | 8592 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| lancedb-ivfflat | lancedb 0.42.1 (IVF_FLAT at rebuild, sqrt(n) partitions, nprobes=4) | 1483 | 16126 | 7248 | 833 | 9361 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| milvus-lite, main 031c07a | pymilvus 3.0.7 / milvus-lite main (Strong, FLAT) | 1800 | 5096 | 4578 | 772 | 2975 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-Milvus Lite's README asks for serialized writes to a collection and says reads may be concurrent, so **only this table counts against Milvus Lite**, not the one above.
+Milvus Lite's README asks for serialized writes and allows concurrent reads, so it is judged only here. `lancedb-ivfflat` reached the 20 s limit before all writes were done.
 
 ## What the violations are
 
-| Engine | What a client sees | Standalone reproduction (`findings/`) | Cause | Known upstream? |
-|---|---|---|---|---|
-| Chroma 1.5.9 | `where={"state": "a"}` returns a record with metadata `{"state": "b"}` and the distance of its old vector; or an id with no metadata | `chroma_concurrent_filter.py`, one writer, 12 s each. Persistent 57 of 686 queries, in-memory 6 of 591, server 188 of 1,769. Same calls without overlap: 0 of 803 | **Confirmed in the source** (1.5.9 and main de23e66). `LocalExecutor::knn` in `rust/frontend/src/executor/local.rs` makes three separate reads: ids that match the filter from SQLite, distances from the HNSW index, then metadata from SQLite by id with `where_clause: None` | Two web searches found no matching issue. Not proof that none exists |
-| Milvus Lite 3.2.2 | At consistency level Strong, a query returns overwritten or deleted records, or misses acknowledged ones, during a flush | `milvus_lite_flush_visibility.py`, one writer. 20 of 5,855 searches were behind, by up to 20 updates (one flush interval). Without flushes: 0 of 6,707 | **Confirmed.** `Collection._trigger_flush` swaps in an empty MemTable before the flushed segment is visible. `milvus_lite_flush_window.py` searches inside that window, without threads, and gets the old state every time | **Yes, and fixed on main the same day.** A maintainer named "flush visibility gaps" in issue 395 on 22 December; PR 407 (merged 24 December) fixes it: 0 of 6,878 searches on main, 25 of 6,854 on the release |
-| Milvus Lite 3.2.2 **and main after PR 407** | A filtered query that overlaps the re-insert of a deleted id returns the old, deleted row | `milvus_lite_reinsert_ghost.py`, one writer: main 230 of 3,574 searches. Without a filter on main: 0 of 3,387 | **Confirmed.** The search copies MemTable rows and tombstones under two separate locks; an insert between them removes the tombstone. `milvus_lite_reinsert_window.py` shows it without threads. Taking the tombstones first gives 0 of 3,933 | Not found among its issues and pull requests |
-| LanceDB 0.42.1 | Two overlapping upserts of the same absent id leave two rows; later upserts update both | `lancedb_duplicate_rows.py contend`: 311 of 311 pairs. Serial, or against compaction only: 0 | Both writers see no match and both insert | **Yes**: lancedb issue 2463, open since June 2025. A rediscovery |
-| sqlite-vec 0.1.9 | Nothing found (0 in 7,963 reads, 7,038 of them overlapping a write) | | SQLite transactions | |
+| # | Engine | What a client sees | Standalone reproduction (`findings/`) | Cause | Known upstream? |
+|---|---|---|---|---|---|
+| 1 | **Qdrant server 1.21.0**, default settings | A filtered search returns a point whose payload contradicts the filter, with the old score; or fewer than `limit` points during a delete | `qdrant_server_torn_result.py`, one writer: 495 of 3,654 searches; short results 568 of 3,774. Serial: 0 of 2,390 | **Confirmed in the source.** Payloads are looked up by id after the search, without a snapshot. Same logic on `dev` 6bb8fde (read, not run) | Mechanism described in PR 12102, a performance change closed unmerged. No report found of the effect on filtered results |
+| 2 | **Chroma 1.5.9** (embedded and server) and main de23e66 | A filtered query returns a record whose metadata contradicts the filter, or is `None`, with the old distance | `chroma_concurrent_filter.py`, one writer: embedded 57 of 686, server 188 of 1,769, serial 0 of 803. Main: 150 of 662 with the report script, serial 0 of 952 | **Confirmed in the source.** `LocalExecutor::knn` reads matching ids, distances and metadata in three steps without a snapshot | No report found |
+| 3 | **Milvus Lite 3.2.2** and main 031c07a | A filtered search that overlaps the re-insert of a deleted id returns the deleted row | `milvus_lite_reinsert_ghost.py`, one writer: main 230 of 3,574 | **Confirmed**, and without threads in `milvus_lite_reinsert_window.py`. Rows and tombstones are copied under two separate locks. Copying tombstones first: 0 of 3,933, and 0 in a campaign of 10,468 reads | No report found |
+| 4 | Milvus Lite 3.2.2 | A search during a flush returns overwritten or deleted rows | `milvus_lite_flush_visibility.py`: 25 of 6,854; main 0 of 6,878; no flushes 0 of 6,707 | **Confirmed** (`milvus_lite_flush_window.py`, valid only for the release) | **Yes**, named in issue 395 and fixed by PR 407 on 24 December |
+| 5 | LanceDB 0.42.1 | Two overlapping upserts of the same absent id leave two rows | `lancedb_duplicate_rows.py contend`: 311 of 311 pairs; serial 0 | Both writers see no match and both insert | **Yes**, lancedb issue 2463 |
+| | sqlite-vec 0.1.9 | Nothing found | | SQLite transactions | |
 
-## Milvus Lite main, commit 031c07a (serialized writes, seeds 1 to 6)
+**One pattern explains 1, 2 and 3:** a filtered search is built from several reads that do not share a snapshot. Two unrelated servers have the same search-then-fetch design.
 
-| Build | Reads | Ghost | Stale | Missing |
-|---|---|---|---|---|
-| main | 9,755 | 2 | 0 | 0 |
-| main, tombstones copied before rows | 10,468 | 0 | 0 | 0 |
+## Crash check of the server engines
 
-With three concurrent writers, main gave 4 ghosts in 5,002 reads. All six ghosts are a deleted id being re-inserted during a filtered search. On the release, some ghosts in the tables above may have this cause rather than the flush. `milvus_lite_flush_window.py` is valid only for the release: main guards the window with a re-entrant lock, which a single thread passes.
+One seed, 1,000 records, 600 operations, SIGKILL every 120 operations plus kills during rebuild: `qdrant-server` and `chroma-server` had 0 violations in 238 queries, with unsynced writes at 8 of 8 stops. The planted durability fault gave 271 findings in the same run. The server process dies with the adapter, so these are real server crashes.
 
-## Chroma main, commit de23e66 (1.6.0, built from source)
+## What the engines promise
 
-The bug is still there: 150 of 662 and 144 of 684 queries in the script of the report draft, 0 of 952 without overlap. A campaign (seeds 1 to 3, 2,025 reads) gave 10 filter inconsistencies and 37 torn records.
+- **Qdrant**: with `wait=true` the call "returns only after the update has been applied and is visible in search results". Nothing found on what one search observes while points change.
+- **Chroma**: the single-node system "can handle concurrent operations in parallel". Nothing found on snapshots for `query`.
+- So findings 1 and 2 contradict the query's own filter. They do not break a documented isolation level, and the paper must say so.
 
 ## Limits
 
-- Embedded builds on one machine. Nothing here says anything about Milvus or Qdrant servers. Qdrant's local mode is excluded because its documentation sends concurrent users to the server.
-- Chroma's documentation (read from its repository) says the single-node system "can handle concurrent operations in parallel" and makes no promise about snapshots for `query`. We therefore call the result a contradiction of its own `where` clause, not a broken isolation guarantee.
-- `missing_item` is checked only for engines that scan exactly.
-- Checks are necessary conditions. A clean row means nothing was caught, not that the engine is linearizable.
+- One machine, single-node servers, small collections. The Milvus server was not tested: it needs Docker, which is not available here.
+- Qdrant was built with link-time optimization off, and the campaign (not the standalone script) uses low optimizer thresholds. Chroma main was also built without it.
+- Qdrant's local mode is excluded: its documentation sends concurrent users to the server.
+- `missing_item` is checked only for exact search. A short result counts once per query.
+- The checks are necessary conditions. A clean row means nothing was caught, not that the engine is linearizable.

@@ -147,3 +147,17 @@ sqlite-vec was clean. The same engines had 0 violations in every sequential camp
 - Bug report drafts for the two unreported ones are in `findings/reports/`. Not posted.
 
 **Lesson.** Test the development branch, not only the release, before calling a bug new.
+
+## 2026-12-24 — Day 4, second pass: open points closed, first server engines
+
+- **Weak controls** strengthened; all nine planted faults are now caught on every seed. Their side findings were checked and are true effects.
+- **Server engines** added: `chroma-server` and `qdrant-server` (1.21.0, built from source; set `QDRANT_BIN`). The server is killed with the adapter process, otherwise crash tests would test nothing.
+- **New: Qdrant server, default settings**, returns points that contradict the filter (495 of 3,654 searches) and short results during deletes. Cause read in the source.
+- **Chroma**: cause now confirmed in the source; the bug is also on main.
+- **Checker corrected.** A result with 9 of 10 items was counted as hundreds of missing items (14,003 in one Qdrant table). It now counts once per query. No clean verdict changes.
+- **`reproduce.py`** now includes the concurrent campaign.
+- **Literature**: Big-ANN'23 states that real indexes must support concurrent operations and leaves them out; Elle leaves predicates out. Two searches found no work that tests vector databases for concurrency errors.
+
+**For the paper.** Three of the five findings share one cause: a filtered search made of several reads without a common snapshot. That is a stronger claim than a list of bugs.
+
+**Open.** Maintainers' replies to the three drafts in `findings/reports/`; CANDOR-Bench, Soni et al. and the TestVDB paper unread; Milvus server; 100k+ vectors with concurrency; replay of historical bugs.
