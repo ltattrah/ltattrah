@@ -139,7 +139,7 @@ class TornSnapshotEngine(_Mem):
 
     def query(self, vector, k, filt):
         part = [r for i, r in self.mem.items() if i % 2 == 0]
-        _pause(12)
+        time.sleep(0.025)  # long enough for two writes in a row; caught on every seed tried
         return _rank(part + [r for i, r in self.mem.items() if i % 2], vector, k, filt)
 
 
@@ -201,7 +201,7 @@ class TwoReplicaEngine(_Mem):
     def _write(self, fn, arg):
         with self.wlock:  # one write at a time, so the replicas never diverge
             fn(arg)
-            _pause(6)
+            time.sleep(0.010)  # long enough for one query to end and another to begin
             self.other = self.mem
 
     def upsert(self, records): self._write(super().upsert, records)

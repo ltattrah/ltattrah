@@ -68,14 +68,14 @@ def control_problems(rows: list[dict]) -> list[str]:
     return out
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--engines", nargs="+", required=True)
     ap.add_argument("--seeds", nargs="+", type=int, default=[1])
     ap.add_argument("--jobs", type=int, default=1, help="engines at once; each already uses several threads")
     for name, default in asdict(ConcParams()).items():
         ap.add_argument("--" + name.replace("_", "-"), type=type(default), default=default)
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     engines = [e for x in a.engines for e in (CONCURRENT_CONTROLS if x == "controls" else [x])]
     if any(e.startswith("qdrant-local") for e in engines):
         ap.error("qdrant-local does not support concurrent clients")

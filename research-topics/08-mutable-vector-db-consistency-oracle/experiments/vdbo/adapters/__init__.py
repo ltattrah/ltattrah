@@ -24,6 +24,11 @@ def available_real_engines() -> dict[str, type]:
         from .chroma_local import ChromaEngine
         out["chroma"] = ChromaEngine
         out["chroma-smallsync"] = ChromaEngine.small_sync
+        from .servers import ChromaServerEngine, QdrantServerEngine, qdrant_binary
+        out["chroma-server"] = ChromaServerEngine
+        if qdrant_binary():
+            out["qdrant-server"] = QdrantServerEngine
+            out["qdrant-server-hnsw"] = QdrantServerEngine.hnsw
     except ImportError:
         pass
     try:
