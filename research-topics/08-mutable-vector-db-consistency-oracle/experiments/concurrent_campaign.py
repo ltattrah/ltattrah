@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing as mp
+import os
 import platform
 import subprocess
 import sys
@@ -79,7 +80,7 @@ def main() -> int:
     if any(e.startswith("qdrant-local") for e in engines):
         ap.error("qdrant-local does not support concurrent clients")
     params = {k: getattr(a, k) for k in asdict(ConcParams())}
-    out = HERE / "runs" / (time.strftime("%Y%m%dT%H%M%S", time.gmtime()) + "-concurrent")
+    out = HERE / "runs" / (time.strftime("%Y%m%dT%H%M%S", time.gmtime()) + f"-concurrent-{os.getpid()}")
     out.mkdir(parents=True)
     git = lambda *c: subprocess.run(["git", *c], cwd=HERE, capture_output=True, text=True).stdout.strip()  # noqa: E731
     (out / "run.json").write_text(json.dumps({"params": params, "engines": engines, "seeds": a.seeds, "git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(git("status", "--porcelain", ".")), "python": sys.version, "platform": platform.platform()}, indent=1))
