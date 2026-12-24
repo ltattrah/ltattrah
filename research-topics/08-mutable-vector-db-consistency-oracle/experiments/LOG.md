@@ -118,3 +118,24 @@ These replace the uniform-query 2k tables from earlier today, which remain valid
 **Lesson.** Report exposure next to every zero. Three times now (syncs before stops, exact-scan IVF, uniform queries) a clean table came from a test that could not fail.
 
 **Next.** Concurrent histories (Phase B), and replaying historical bugs.
+
+## 2026-12-24 — Day 4: concurrent histories, first real violations
+
+**Built.** `vdbo/concurrent.py` runs writer, reader and maintenance threads, logs the start and end of every call, and flags a result only if no valid order of the overlapping writes explains it. `concurrent_campaign.py` runs it. Validation: 21 tests; in 6,000 random small histories compared with exhaustive search, no explainable history was flagged and over 90 % of the impossible ones were caught; all nine planted concurrency faults were detected on every seed.
+
+**Found** (tables, reproductions and limits in `analysis/2026-12-24-concurrent.md`).
+1. **Chroma 1.5.9**: a filtered query can return a record whose metadata contradicts the filter, or that never existed in that combination.
+2. **Milvus Lite 3.2.2**: at level Strong, queries during a flush can lose sight of acknowledged writes. Cause confirmed in the source and reproduced without threads.
+3. **LanceDB 0.42.1**: concurrent upserts of an absent id leave duplicate rows. Already reported upstream (lancedb 2463).
+
+sqlite-vec was clean. The same engines had 0 violations in every sequential campaign, so concurrency is what exposes these.
+
+**Corrected on the way.**
+- The first Milvus Lite run used three concurrent writers, which its README excludes. `--serial-writes 1` stays inside the README, and the violations remain.
+- Hits without any metadata were first counted as ghosts. They are now `torn_record`.
+
+**Gate 2.** Its stop condition (no reproducible semantic anomaly) is not met: two anomalies with no upstream report found so far, and one rediscovery. Nothing has been reported upstream yet.
+
+**Literature.** VDBFuzz detects crashes only and names a correctness oracle for search results as future work. The TestVDB artifact was read in part; its paper is still unseen. New neighbour: recall-bounded staleness (arXiv 2610.15130). CANDOR-Bench is still unread.
+
+**Next.** Report upstream if approved; read the Chroma source for the cause; server-mode engines; replay of historical bugs.

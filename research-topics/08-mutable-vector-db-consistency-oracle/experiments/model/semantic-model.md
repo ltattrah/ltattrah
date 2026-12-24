@@ -4,7 +4,7 @@ Status: **draft for the Day-30 protocol freeze.** Implemented in `../vdbo/` (`sn
 
 ## 1. Observables
 
-A **collection** holds **records** `(id, version, vector, metadata)`. The client issues **operations**; the engine **acknowledges** each one before the next is issued (sequential mode). Concurrent mode (recorded interleavings) is out of scope for v0.1.
+A **collection** holds **records** `(id, version, vector, metadata)`. The client issues **operations**; the engine **acknowledges** each one before the next is issued (sequential mode). Concurrent mode is defined in section 9.
 
 | Operation | Meaning |
 |---|---|
@@ -99,7 +99,7 @@ Crash mode wraps any adapter in a child process (`adapters/crash.py`) and kills 
 
 ## 8. Known limitations of v0.1
 
-- Sequential histories only; concurrent histories with recorded interleavings are Phase B work.
+- Sections 1 to 7 cover sequential histories; section 9 covers concurrent ones.
 - Integer ids, one vector per record, one dense vector space, L2 metric by default.
 - `flush` is a no-op on all three real engines, so visibility lag is unobservable there; any fresh-write discrepancy on them is classified as approximation with the detail "no flush probe available".
 - Qdrant local mode is not the production server; a server-mode adapter (Docker) is needed before any claim about Qdrant.
@@ -109,3 +109,23 @@ Crash mode wraps any adapter in a child process (`adapters/crash.py`) and kills 
 - **SIGKILL is process-level durability, not power loss.** Data the engine handed to the kernel survives a kill even without `fsync`. Losing the page cache needs a block-device or VM-level fault injector (dm-log-writes / CrashMonkey-style); until then C6 is verified only against application buffers.
 - Milvus Lite at `Eventually` shows the same behaviour as `Strong`; either Lite ignores the level in a single process or the window is shorter than one round trip. A server-mode Milvus adapter is needed to test the documented weakening.
 - Scale so far: ≤ 50k vectors, dim ≤ 32 (see `LOG.md`). The evidence package requires 100k–1M.
+
+## 9. Concurrent mode (added 2026-12-24)
+
+Each operation has a start and an end time measured at the client. If two operations overlap, either order is valid. **A result is a violation only if no valid order explains it.** A write must be visible once it was acknowledged, or once a finished query returned it. A write whose call raised has an unknown outcome: it may take effect at any later time, or never.
+
+| Class | Flagged when | Needs a promise from the engine? |
+|---|---|---|
+| ghost_result | the id was deleted, and the delete acknowledged, before the query began; or the version was not yet written | no, beyond visibility on acknowledgement |
+| stale_version | a newer version was acknowledged before the query began | as above |
+| missing_item | an acknowledged item closer than a returned one is absent (exact engines only) | as above |
+| filter_inconsistency | the returned metadata contradicts the query's own filter | no |
+| torn_record | id, version, metadata and distance do not belong to one written record | no |
+| duplicate_id | an id appears twice in one result | unique ids |
+| lost_update, durability_loss | final state, before or after reopening, that no order of the writes yields | no |
+| non_monotonic_read | a later query returns an older version than an earlier, finished one | **yes** |
+| torn_snapshot | one result shows a later write but not an earlier, non-overlapping one | **yes** |
+
+The last two are reported as violations only for engines whose documentation promises them. Engines that ask for serialized writes are run with `--serial-writes 1`.
+
+The checks are necessary conditions, so some impossible histories are missed (under 10 % in the comparison with exhaustive search in `tests/test_concurrent.py`, on histories of two ids).
