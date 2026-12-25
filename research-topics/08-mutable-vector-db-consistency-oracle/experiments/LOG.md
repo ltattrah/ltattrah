@@ -161,3 +161,10 @@ sqlite-vec was clean. The same engines had 0 violations in every sequential camp
 **For the paper.** Three of the five findings share one cause: a filtered search made of several reads without a common snapshot. That is a stronger claim than a list of bugs.
 
 **Open.** Maintainers' replies to the three drafts in `findings/reports/`; CANDOR-Bench, Soni et al. and the TestVDB paper unread; Milvus server; 100k+ vectors with concurrency; replay of historical bugs.
+
+## 2026-12-25 — CANDOR-Bench read
+
+- **Correction.** The author hosts an open copy. The earlier note "no open copy" was wrong: the session's network rules had blocked that site.
+- **It does not take our claim.** It benchmarks index algorithms and *enforces* consistency with locks in its harness, then measures the cost in QPS. It does not check whether a database returns valid results.
+- **Useful for the introduction.** §2.4 calls the locking in Milvus and Qdrant "effective in ensuring correctness". Our Qdrant finding shows a case it does not cover: payloads are looked up after the search.
+- **Still unread:** Soni et al. (closed access) and the TestVDB paper (not public).
